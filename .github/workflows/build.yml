@@ -87,7 +87,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       NDK_VERSION: "27.0.12077973"
-      ANDROID_PLATFORM: "37"
+      ANDROID_PLATFORM: "37.0"
       ANDROID_BUILD_TOOLS: "37.0.0"
     steps:
       - uses: actions/checkout@v4
