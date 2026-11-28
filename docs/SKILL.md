@@ -210,10 +210,11 @@ export function formatCurrency(
   intacta.
 - Las monedas del backup se insertan/actualizan (`ON CONFLICT`), así un backup
   con una moneda personalizada es portable.
-- En escritorio el archivo se escribe/lee con `std::fs`. Android requiere
-  revisar el manejo de rutas en la Fase 4.
+- El archivo se escribe/lee con `tauri-plugin-fs` (`FsExt`), que resuelve
+  `content://` de Android (SAF) además de rutas normales. **No usar `std::fs`**
+  para archivos elegidos por el usuario.
 - Tests: `cargo test` (`pnpm test:rust`) cubre round-trip, versión incompatible,
-  moneda faltante y rollback.
+  moneda faltante, rollback y el helper de archivos con el plugin fs.
 
 ## Tests
 

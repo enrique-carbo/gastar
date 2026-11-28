@@ -1,9 +1,11 @@
 use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Read, Write};
+use std::str::FromStr;
 
 use serde::{Deserialize, Serialize, Serializer};
 use sqlx::{Row, SqlitePool};
 use tauri::{AppHandle, Manager};
+use tauri_plugin_fs::{FilePath, FsExt, OpenOptions};
 use tauri_plugin_sql::{DbInstances, DbPool};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
@@ -468,6 +470,30 @@ fn profundidad<'a>(
     Ok(nivel)
 }
 
+/// Escribe bytes usando el plugin fs. En Android resuelve `content://` (SAF);
+/// en escritorio usa el filesystem normal.
+fn escribir_archivo<R: tauri::Runtime>(
+    app: &AppHandle<R>,
+    ruta: &str,
+    bytes: &[u8],
+) -> Result<(), Error> {
+    let path = FilePath::from_str(ruta).expect("FilePath::from_str es infalible");
+    let mut opciones = OpenOptions::default();
+    opciones.read(false).write(true).create(true).truncate(true);
+    let mut archivo = app.fs().open(path, opciones)?;
+    archivo.write_all(bytes)?;
+    Ok(())
+}
+
+/// Lee bytes usando el plugin fs, con soporte de `content://` en Android.
+fn leer_archivo<R: tauri::Runtime>(
+    app: &AppHandle<R>,
+    ruta: &str,
+) -> Result<Vec<u8>, Error> {
+    let path = FilePath::from_str(ruta).expect("FilePath::from_str es infalible");
+    Ok(app.fs().read(path)?)
+}
+
 async fn obtener_pool(app: &AppHandle) -> Result<SqlitePool, Error> {
     let instancias = app.state::<DbInstances>();
     let guard = instancias.0.read().await;
@@ -484,7 +510,7 @@ pub async fn exportar_backup(
 ) -> Result<ResumenBackup, Error> {
     let pool = obtener_pool(&app).await?;
     let (bytes, resumen) = exportar(&pool).await?;
-    std::fs::write(&ruta, bytes)?;
+    escribir_archivo(&app, &ruta, &bytes)?;
     Ok(resumen)
 }
 
@@ -493,7 +519,7 @@ pub async fn importar_backup(
     app: AppHandle,
     ruta: String,
 ) -> Result<ResumenBackup, Error> {
-    let bytes = std::fs::read(&ruta)?;
+    let bytes = leer_archivo(&app, &ruta)?;
     let pool = obtener_pool(&app).await?;
     importar(&pool, &bytes).await
 }
@@ -746,5 +772,30 @@ mod tests {
             .await
             .expect("contar");
         assert_eq!(asientos, 5);
+    }
+
+    #[test]
+    fn escribir_y_leer_archivo_usa_el_plugin_fs() {
+        let app = tauri::test::mock_builder()
+            .plugin(tauri_plugin_fs::init())
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .expect("mock app");
+
+        let dir = std::env::temp_dir().join(format!(
+            "gastar-fs-test-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).expect("crear dir");
+        let ruta = dir.join("backup.zip");
+        let ruta = ruta.to_str().expect("ruta utf-8");
+
+        escribir_archivo(app.handle(), ruta, b"contenido").expect("escribir");
+        assert_eq!(
+            leer_archivo(app.handle(), ruta).expect("leer"),
+            b"contenido"
+        );
+
+        std::fs::remove_file(ruta).ok();
+        std::fs::remove_dir(dir).ok();
     }
 }

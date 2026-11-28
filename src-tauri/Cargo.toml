@@ -26,6 +26,7 @@ serde_json = "1"
 sqlx = { version = "0.8", features = ["sqlite"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
 thiserror = "2"
 
 
@@ -38,4 +39,5 @@ panic = "abort"
 strip = true
 
 [dev-dependencies]
+tauri = { version = "2", features = ["test"] }
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread"] }

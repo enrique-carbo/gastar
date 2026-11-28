@@ -28,8 +28,9 @@ Modelo "GnuCash lite sin partida doble real":
 - Exportar/importar un ZIP con `manifest.json` versionado y `data.json`.
 - La importación valida el manifiesto, las monedas y reemplaza los datos en una
   transacción: si algo falla, la base queda intacta.
-- En escritorio el archivo se escribe/lee directamente. En Android habrá que
-  ajustar el manejo de rutas en la Fase 4.
+- La lectura/escritura usa `tauri-plugin-fs` (`FsExt`): rutas normales en
+  escritorio y URIs `content://` de Android (SAF) en mobile. Pendiente probarlo
+  en un dispositivo/emulador.
 
 **Fase 3 (UI/UX):**
 - Tailwind CSS v4 (`@tailwindcss/vite`) y Lucide para iconos.
