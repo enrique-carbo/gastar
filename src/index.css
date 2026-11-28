@@ -21,3 +21,22 @@ body {
 * {
   -webkit-tap-highlight-color: transparent;
 }
+
+/* Android/iOS edge-to-edge: dejar lugar para las barras del sistema. */
+.cabecera-movil {
+  padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+}
+
+.barra-inferior {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.contenido-movil {
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 768px) {
+  .contenido-movil {
+    padding-bottom: 2rem;
+  }
+}

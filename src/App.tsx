@@ -448,7 +448,7 @@ export default function App() {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800 md:hidden">
+          <header className="cabecera-movil flex items-center justify-between border-b border-zinc-200 px-4 pb-3 dark:border-zinc-800 md:hidden">
             <div>
               <h1 className="text-xl font-bold tracking-[0.18em]">GASTAR</h1>
               <p className="text-[11px] text-zinc-500">
@@ -485,7 +485,7 @@ export default function App() {
             </div>
           )}
 
-          <main className="flex-1 px-4 pb-24 pt-4 md:px-8 md:pb-8 md:pt-8">
+          <main className="contenido-movil flex-1 px-4 pt-4 md:px-8 md:pt-8">
             {cargando ? (
               <p className="text-sm text-zinc-500">Cargando datos…</p>
             ) : (
@@ -536,7 +536,7 @@ export default function App() {
       </div>
 
       <nav
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-zinc-200 bg-white/95 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95 md:hidden"
+        className="barra-inferior fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-zinc-200 bg-white/95 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95 md:hidden"
         aria-label="Secciones"
       >
         {PESTANAS.map(({ id, texto, icono: Icono }) => {

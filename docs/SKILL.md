@@ -66,6 +66,9 @@ La fuente de verdad del modelo es `docs/gastar.md` (decisiones) y
 - El **libro seleccionado** vive en `App` y se comparte entre Resumen, Cuentas y
   Asientos. Cambiar de pestaña o guardar un asiento no lo resetea: filtra el
   resumen y la lista de asientos, y define dónde se crean las cuentas.
+- **Safe areas:** en mobile, la barra inferior y el header usan
+  `env(safe-area-inset-*)` (clases `barra-inferior`, `cabecera-movil`,
+  `contenido-movil`) y `viewport-fit=cover`. Sin eso Android tapa la nav.
 - El modal **Acerca de** (`AboutDialog`) muestra nombre, versión, identificador,
   stack y repositorio. La versión se lee con `getVersion()` de
   `@tauri-apps/api/app`; no hardcodearla.
