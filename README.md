@@ -64,6 +64,19 @@ con `pnpm icons` (requiere ImageMagick): Tauri genera todos los tamaños desde
 `logo2` y el script reemplaza los tamaños ≤64 y los launchers de Android por
 `logo1`. Los archivos quedan en `src-tauri/icons/`.
 
+## Builds
+
+- **Linux (local):** `pnpm tauri build`. Los instalables quedan en
+  `src-tauri/target/release/bundle/` (deb, rpm, AppImage según el entorno).
+- **Windows:** GitHub Actions (`build.yml`, job `windows`) genera NSIS y MSI y
+  los sube como artifact.
+- **Android:** GitHub Actions (`build.yml`, job `android`) genera un APK debug
+  para `aarch64`. Para compilar Android en local hacen falta JDK 17, Android
+  SDK/NDK, `ANDROID_HOME`/`NDK_HOME` y los targets de Rust; ver la
+  [guía de prerequisites](https://v2.tauri.app/start/prerequisites/#android).
+
+La CI se dispara a mano (`workflow_dispatch`) o al pushear un tag `v*`.
+
 ## Desarrollo y verificación
 
 `pnpm build` empaqueta y chequea tipos, pero **no es el loop de desarrollo**:

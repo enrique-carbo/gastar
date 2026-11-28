@@ -66,6 +66,9 @@ La fuente de verdad del modelo es `docs/gastar.md` (decisiones) y
 - El **libro seleccionado** vive en `App` y se comparte entre Resumen, Cuentas y
   Asientos. Cambiar de pestaña o guardar un asiento no lo resetea: filtra el
   resumen y la lista de asientos, y define dónde se crean las cuentas.
+- El modal **Acerca de** (`AboutDialog`) muestra nombre, versión, identificador,
+  stack y repositorio. La versión se lee con `getVersion()` de
+  `@tauri-apps/api/app`; no hardcodearla.
 - El dashboard muestra **flujo de caja** y **saldos por cuenta**. No se presenta
   un "balance contable" ni patrimonio neto como cifra exacta.
 - Las raíces sembradas (`protegida = 1`) se resaltan en Cuentas y en el Resumen

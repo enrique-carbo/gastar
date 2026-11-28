@@ -4,6 +4,7 @@ import {
   BookOpen,
   ChevronDown,
   Database,
+  Info,
   Layers3,
   LayoutDashboard,
   Moon,
@@ -11,6 +12,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import { AboutDialog } from "./components/AboutDialog";
 import { AsientosPanel } from "./components/AsientosPanel";
 import { BackupPanel } from "./components/BackupPanel";
 import { CuentasPanel } from "./components/CuentasPanel";
@@ -375,6 +377,7 @@ export default function App() {
     limpiarError,
   } = useGastar();
   const [pestana, setPestana] = useState<Pestana>("resumen");
+  const [aboutAbierto, setAboutAbierto] = useState(false);
   const [libroSeleccionado, setLibroSeleccionado] = useState("");
   const inicializadoLibro = useRef(false);
 
@@ -428,9 +431,19 @@ export default function App() {
             })}
           </nav>
 
-          <div className="mt-auto flex items-center justify-between rounded-xl border border-zinc-200 p-2 dark:border-zinc-800">
-            <span className="text-xs text-zinc-500">Tema</span>
-            <BotonTema />
+          <div className="mt-auto space-y-2">
+            <button
+              type="button"
+              onClick={() => setAboutAbierto(true)}
+              className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-zinc-600 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              <Info className="h-4 w-4" />
+              Acerca de
+            </button>
+            <div className="flex items-center justify-between rounded-xl border border-zinc-200 p-2 dark:border-zinc-800">
+              <span className="text-xs text-zinc-500">Tema</span>
+              <BotonTema />
+            </div>
           </div>
         </aside>
 
@@ -442,7 +455,17 @@ export default function App() {
                 Claridad mental, sin fricción.
               </p>
             </div>
-            <BotonTema />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className={boton.icono}
+                onClick={() => setAboutAbierto(true)}
+                aria-label="Acerca de"
+              >
+                <Info className="h-4 w-4" />
+              </button>
+              <BotonTema />
+            </div>
           </header>
 
           {error && (
@@ -536,6 +559,11 @@ export default function App() {
           );
         })}
       </nav>
+
+      <AboutDialog
+        abierto={aboutAbierto}
+        onCerrar={() => setAboutAbierto(false)}
+      />
     </div>
   );
 }
