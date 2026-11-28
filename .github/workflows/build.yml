@@ -117,11 +117,17 @@ jobs:
 
       - uses: android-actions/setup-android@v4
         with:
-          packages: |
-            platform-tools
-            platforms;android-${{ env.ANDROID_PLATFORM }}
-            build-tools;${{ env.ANDROID_BUILD_TOOLS }}
-            ndk;${{ env.NDK_VERSION }}
+          # La action separa por espacios y acá los nombres tienen ";".
+          # Instalamos los paquetes explícitamente con sdkmanager.
+          packages: ""
+
+      - name: Instalar SDK y NDK
+        run: |
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-${ANDROID_PLATFORM}" \
+            "build-tools;${ANDROID_BUILD_TOOLS}" \
+            "ndk;${NDK_VERSION}"
 
       - name: Configurar NDK
         run: echo "NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
