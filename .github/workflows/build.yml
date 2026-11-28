@@ -132,6 +132,11 @@ jobs:
       - name: Configurar NDK
         run: echo "NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
 
+      - name: Instalar ImageMagick
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+
       - run: pnpm install --frozen-lockfile
 
       - name: Inicializar proyecto Android
@@ -139,6 +144,11 @@ jobs:
           if [ ! -d src-tauri/gen/android ]; then
             pnpm tauri android init
           fi
+
+      # Debe correr después de init: Tauri escribe los iconos en
+      # gen/android/.../res solo si el proyecto ya existe.
+      - name: Generar iconos de la app
+        run: pnpm icons
 
       - name: Construir APK debug
         run: pnpm tauri android build --debug --apk --target aarch64

@@ -65,6 +65,11 @@ con `pnpm icons` (requiere ImageMagick): Tauri genera todos los tamaños desde
 `logo2` y el script reemplaza los tamaños ≤64 y los launchers de Android por
 `logo1`. Los archivos quedan en `src-tauri/icons/`.
 
+En Android, `pnpm icons` debe correr **después** de `pnpm tauri android init`:
+Tauri escribe los iconos en `src-tauri/gen/android/.../res` solo si el proyecto
+Android ya existe. La CI lo hace en ese orden; si no, Android se queda con el
+icono por defecto de Tauri.
+
 ## Builds
 
 - **Linux (local):** `pnpm tauri build`. Los instalables quedan en
