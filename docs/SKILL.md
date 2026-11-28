@@ -1,0 +1,269 @@
+# Skill: Desarrollo del Gestor de Gastos
+
+## Cuándo usar esta skill
+
+Al escribir, revisar o modificar código de este proyecto: componentes React,
+migraciones SQL, configuración de Tauri o tests.
+
+La fuente de verdad del modelo es `docs/gastar.md` (decisiones) y
+`docs/schema.sql` (DDL). Si discrepan, se corrige el código, no la doc.
+
+## Principios no negociables
+
+1. **Mobile-first.** Todo componente se diseña primero para ~375px de ancho.
+   El escritorio se adapta; nunca al revés.
+2. **Sin dependencias nuevas sin justificación.** Antes de añadir un paquete,
+   preguntar: ¿puedo hacerlo en <50 líneas propias? Si sí, hacerlo propio.
+3. **TypeScript estricto.** `strict: true`. Prohibido `any`. Preferir `unknown`
+   y estrechar tipos.
+4. **SQL parametrizado siempre.** Nunca concatenar strings en queries.
+   Con `tauri-plugin-sql`, SQLite usa placeholders `$1`, `$2`, … (no `?`).
+   La capability `sql:default` es **solo lectura**: para `INSERT`/`UPDATE`/`DELETE`
+   hay que conceder también `sql:allow-execute`.
+5. **UUID en cliente.** `crypto.randomUUID()` en el frontend al crear entidades.
+6. **Migraciones aditivas.** `src-tauri/migrations/001_esquema_inicial.sql`
+   está congelada y es el baseline de las bases existentes. Nunca editar una
+   migración aplicada: un cambio de esquema = archivo nuevo (`002_...`,
+   `003_...`) + registro en `src-tauri/src/lib.rs` + actualizar
+   `docs/schema.sql`. `pnpm test:migraciones` verifica que ambos coincidan.
+7. **Complejidad por capas.** Si una feature es intrínsecamente compleja
+   (multi-moneda, sync), se implementa en fases. Hoy solo Fase 1.
+8. **Una fuente de verdad por decisión.** Monedas viven en la tabla `monedas`.
+   Los tipos de cuenta viven en el CHECK de SQLite y en un union type de TS.
+9. **Dinero entero, tiempo con milisegundos.** Montos en unidades mínimas
+   (ADR #4); timestamps ISO 8601 con `strftime` (ADR #9). Sin excepciones.
+10. **GnuCash lite, no GnuCash.** Un árbol de cuentas y movimientos de dos
+    patas. No hay N líneas, ni debe/haber, ni diario contable.
+
+## Convenciones de código
+
+### Frontend (React + TS)
+
+- Componentes en `src/components/`, uno por archivo, PascalCase.
+- Estilos con **Tailwind CSS v4** (`@tailwindcss/vite`). Reutilizar las
+  constantes de `src/components/ui.ts` (`tarjeta`, `input`, `boton`, `etiqueta`,
+  `colorTipo`) en vez de repetir clases largas.
+- Iconos con **Lucide** (`lucide-react`); no usar emojis como iconos.
+- Hooks custom en `src/hooks/`, prefijo `use`.
+- Servicios (acceso a DB, backup) en `src/services/`.
+- Tipos de dominio en `src/types/`.
+- Nombres de dominio en **español** (`Asiento`, `Libro`, `Cuenta`, `Moneda`);
+  nombres técnicos en **inglés** (`useTheme`, `backupService`, `formatCurrency`).
+- Un monto en estado, props o DB es **siempre** `number` INTEGER en unidades
+  mínimas (`1500` = `$15,00`). El usuario ve decimales solo en el input y en el
+  texto formateado.
+- Formateo **siempre** vía `formatCurrency`; entrada con `aUnidadesMinimas`.
+- Los formularios **Nueva cuenta** y **Nuevo asiento** son acordeones: arrancan
+  plegados y se abren automáticamente al editar. Al guardar, se cierran pero el
+  libro seleccionado se mantiene.
+- El historial de asientos se puede **filtrar por cuenta** (origen o destino)
+  y **ordenar por fecha o monto**, en ambos sentidos.
+- El formulario de asiento **nunca** pide signo ni tipo: solo libro, fecha,
+  monto positivo, cuenta origen y cuenta destino.
+- El formulario muestra una **vista previa del efecto sobre el saldo** de ambas
+  cuentas (signo natural por tipo) antes de guardar. Es la forma de hacer visible
+  la convención sin pedirle al usuario que la memorice.
+- El **libro seleccionado** vive en `App` y se comparte entre Resumen, Cuentas y
+  Asientos. Cambiar de pestaña o guardar un asiento no lo resetea: filtra el
+  resumen y la lista de asientos, y define dónde se crean las cuentas.
+- El dashboard muestra **flujo de caja** y **saldos por cuenta**. No se presenta
+  un "balance contable" ni patrimonio neto como cifra exacta.
+- Las raíces sembradas (`protegida = 1`) se resaltan en Cuentas y en el Resumen
+  con el color de su tipo (`colorRaiz`): emerald/activo, rose/pasivo,
+  violet/patrimonio, sky/ingreso, amber/gasto.
+
+### Backend (Rust)
+
+- Hoy Rust solo registra el plugin SQL y la migración (`src-tauri/src/lib.rs`).
+- No hay comandos de dominio todavía. Si una operación necesita transacción
+  (por ejemplo, migrar a N líneas), se implementa como comando Rust usando el
+  pool de `tauri-plugin-sql`; no se simula con varios `execute` sueltos.
+- Errores con `thiserror`, nunca `unwrap()` en código de producción.
+
+### SQL
+
+- Tablas y columnas en **snake_case español**.
+- Toda tabla tiene `id TEXT PRIMARY KEY CHECK (length(id) = 36)`.
+- Toda tabla tiene `created_at`; las mutables también `updated_at`.
+- Borrado lógico: `archived INTEGER NOT NULL DEFAULT 0`.
+- **Timestamps:** `strftime('%Y-%m-%dT%H:%M:%fZ','now')`. Prohibido `datetime('now')`.
+- **Fechas de asiento:** `fecha TEXT` con `CHECK (fecha GLOB '...' AND date(fecha) = fecha)`.
+- **Dinero:** `monto INTEGER CHECK (typeof(monto) = 'integer' AND monto > 0)`.
+  Prohibido `REAL`, prohibido el signo en el monto.
+- **Cuentas:** un único árbol por libro (`libro_id` + `parent_id`). `tipo` y
+  `parent_id` son inmutables; un hijo hereda tipo y libro del padre.
+- **Cuentas raíz sembradas:** solo las 5 con `protegida = 1` (Activos,
+  Pasivos, Patrimonio, Ingresos, Gastos) no se pueden eliminar **ni archivar**
+  (triggers + guards en el servicio + botones ocultos en la UI). Restaurar una
+  raíz archivada sí se permite. Las raíces creadas por el usuario tienen
+  `protegida = 0` y no tienen esa restricción. Borrar el libro completo
+  cascadea todas, protegidas incluidas.
+- **Asientos:** siempre dos cuentas distintas del mismo libro. Prohibido añadir
+  `tipo`, `categoria_id`, `cuenta_id` o `moneda` al asiento.
+- **Unidades:** no hay tablas separadas de categorías ni de cuentas. Prohibido
+  recrear esa duplicación.
+- **Reportes:** toda vista que sume montos agrupa por libro (y moneda). Los saldos
+  se muestran en su signo natural por tipo (ADR #3).
+
+## Patrones obligatorios
+
+### Crear una entidad
+
+```typescript
+const id = crypto.randomUUID();
+await db.execute(
+  'INSERT INTO cuentas (id, libro_id, tipo, parent_id, nombre) VALUES ($1, $2, $3, $4, $5)',
+  [id, libroId, tipo, parentId, nombre]
+);
+```
+
+### Registrar un asiento (dos patas)
+
+```typescript
+const id = crypto.randomUUID();
+await db.execute(
+  `INSERT INTO asientos
+     (id, libro_id, fecha, monto, cuenta_origen_id, cuenta_destino_id, descripcion)
+   VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+  [id, libroId, fecha, String(montoUnidades), origenId, destinoId, descripcion]
+);
+```
+
+> El monto se envía como **string** para que el plugin no lo convierta a `f64`.
+
+### Crear un libro (con moneda y cuentas raíz)
+
+```typescript
+const id = crypto.randomUUID();
+await db.execute(
+  'INSERT INTO libros (id, nombre, moneda) VALUES ($1, $2, $3)',
+  [id, nombre, monedaSeleccionada]
+);
+await asegurarCuentasRaiz(id); // inserta Activos/Pasivos/Patrimonio/Ingresos/Gastos + Apertura
+```
+
+### Convertir la entrada del usuario a unidades mínimas
+
+```typescript
+// src/utils/formatCurrency.ts
+export function aUnidadesMinimas(texto: string, decimales: number): number {
+  const normalizado = texto.trim().replace(',', '.');
+  const [entero, fraccion = ''] = normalizado.split('.');
+  const signo = entero.startsWith('-') ? -1 : 1;
+  const digits = entero.replace(/[^0-9]/g, '') || '0';
+  const frac = fraccion.replace(/[^0-9]/g, '').padEnd(decimales, '0').slice(0, decimales);
+  return signo * Number(`${digits}${frac}`);
+}
+```
+
+### Mostrar un monto (siempre vía helper)
+
+```typescript
+export function formatCurrency(
+  unidades: number,
+  moneda: { codigo: string; decimales: number },
+): string {
+  return new Intl.NumberFormat(undefined, {
+    style: 'currency',
+    currency: moneda.codigo,
+    minimumFractionDigits: moneda.decimales,
+    maximumFractionDigits: moneda.decimales,
+  }).format(unidades / 10 ** moneda.decimales);
+}
+```
+
+> Regla: prohibido escribir `$${monto}` o `€${monto}` en JSX.
+
+### Tema claro/oscuro
+
+- Estado compartido con `useTheme` (`useSyncExternalStore`), no un `useState`
+  por componente: hay un toggle en el sidebar y otro en el header mobile.
+- La clase `dark` va en `<html>`; persistir en `localStorage` con clave `theme`.
+- Aplicar el tema en `main.tsx` antes del primer render (`inicializarTema`) para
+  evitar el flash.
+- Tailwind v4 usa la variante custom `dark` definida en `src/index.css`.
+
+### Agregar una migración
+
+1. Crear `src-tauri/migrations/NNN_descripcion.sql` con SQL aditivo. No editar
+   migraciones anteriores.
+2. Registrar la migración en `src-tauri/src/lib.rs` con
+   `include_str!("../migrations/NNN_descripcion.sql")`, versión `NNN`.
+3. Actualizar `docs/schema.sql` para que refleje el estado final.
+4. Correr `pnpm test:migraciones`: falla si las migraciones y `docs/schema.sql`
+   divergen.
+5. Probar contra una base existente (la tuya) y contra una base nueva.
+
+### Backup (Fase 2)
+
+- Lógica en `src-tauri/src/backup.rs`; comandos `exportar_backup` e
+  `importar_backup`. El frontend solo abre el diálogo (`@tauri-apps/plugin-dialog`)
+  e invoca.
+- ZIP con `manifest.json` (camelCase: `schemaVersion`, `appVersion`, `exportedAt`,
+  `monedas`) y `data.json` (snake_case: `monedas`, `libros`, `cuentas`, `asientos`).
+- Exportar: leer las cuatro tablas y escribir el ZIP.
+- Importar: validar versión y monedas, ordenar cuentas padres-antes-que-hijos,
+  y reemplazar todo en **una transacción**. Si falla, rollback y la base queda
+  intacta.
+- Las monedas del backup se insertan/actualizan (`ON CONFLICT`), así un backup
+  con una moneda personalizada es portable.
+- En escritorio el archivo se escribe/lee con `std::fs`. Android requiere
+  revisar el manejo de rutas en la Fase 4.
+- Tests: `cargo test` (`pnpm test:rust`) cubre round-trip, versión incompatible,
+  moneda faltante y rollback.
+
+## Tests
+
+- `pnpm typecheck` — tipos sin empaquetar. Es el loop rápido.
+- `pnpm test` — utilidades puras en `src/**/*.test.ts` con Vitest:
+  dinero, fechas, validaciones, rutas y efecto sobre saldos.
+- `pnpm test:sql` — `tests/esquema.test.mjs` con el runner nativo de Node y
+  `node:sqlite`. Cubre tablas, triggers, vistas e invariantes de saldo.
+- `pnpm test:migraciones` — verifica que aplicar todas las migraciones produzca
+  el mismo esquema que `docs/schema.sql`.
+- `pnpm test:rust` — `cargo test`; cubre el backup (round-trip, validaciones y
+  rollback transaccional).
+- `pnpm check` — corre los cinco. Usarlo antes de dar una feature por terminada.
+- `pnpm build` es para empaquetar, no para el loop de desarrollo (Vite no
+  typechequea mientras corre).
+
+Regla: si cambia el esquema, se agrega o ajusta un test en `tests/esquema.test.mjs`.
+Si cambia una regla de negocio pura, se testea en `src/utils/`.
+
+## Checklist antes de dar una feature por terminada
+
+- [ ] Funciona en viewport de 375px sin scroll horizontal.
+- [ ] Funciona en tema claro y oscuro.
+- [ ] Sin `any` en TypeScript.
+- [ ] Queries parametrizadas.
+- [ ] Migración nueva si cambió el esquema (no editada).
+- [ ] Errores manejados (no `unwrap()` en Rust, no `console.error` silencioso).
+- [ ] Textos visibles preparados para i18n.
+- [ ] Montos guardados como INTEGER positivos y mostrados vía `formatCurrency`.
+- [ ] Timestamps generados con `strftime(...,'%fZ')`.
+- [ ] Asiento con origen y destino distintos, ambos del libro.
+- [ ] La vista previa del efecto usa el signo natural por tipo.
+- [ ] Cuenta hija con el mismo tipo y libro que su padre.
+- [ ] Ninguna suma mezcla libros de moneda distinta.
+- [ ] `pnpm check` pasa.
+- [ ] Probado al menos en un target de escritorio.
+
+## Anti-patrones prohibidos
+
+- ❌ Instalar una librería para algo trivial.
+- ❌ Concatenar SQL.
+- ❌ Modificar migraciones aplicadas (salvo reset explícito en dev).
+- ❌ `ID INTEGER AUTOINCREMENT` (rompe sync).
+- ❌ Lógica de negocio en componentes; va en hooks o servicios.
+- ❌ **Guardar dinero en `REAL`, con decimales o con signo.**
+- ❌ **Formatear moneda a mano** (`$${monto}`, `.toFixed(2) + ' €'`).
+- ❌ **Usar `datetime('now')`**.
+- ❌ **Hardcodear la lista de monedas.**
+- ❌ **Crear una tabla de categorías separada de las cuentas.**
+- ❌ **Añadir `tipo`, `categoria_id`, `cuenta_id` o `moneda` a `asientos`.**
+- ❌ **Registrar un asiento con la misma cuenta en origen y destino.**
+- ❌ **Mover fondos como gasto + ingreso**: una transferencia es activo → activo.
+- ❌ **Guardar una compra con tarjeta como gasto sin pasivo**: es pasivo → gasto.
+- ❌ **Presentar el saldo de un pasivo sin invertir el signo.**
+- ❌ **Simular transacciones con varios `execute` sueltos** (el pool no garantiza
+  la misma conexión). Si hace falta, comando Rust.
