@@ -130,7 +130,16 @@ jobs:
             "ndk;${NDK_VERSION}"
 
       - name: Configurar NDK
-        run: echo "NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+        run: |
+          NDK_HOME="$ANDROID_HOME/ndk/${NDK_VERSION}"
+          NDK_BIN="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          echo "NDK_HOME=$NDK_HOME" >> "$GITHUB_ENV"
+          # cc-rs busca llvm-ranlib en PATH; si no lo encuentra, cae a
+          # aarch64-linux-android-ranlib, que los NDK modernos ya no incluyen.
+          # openssl-src lo usa en `make install_dev` y falla con Error 127.
+          echo "$NDK_BIN" >> "$GITHUB_PATH"
+          echo "RANLIB_aarch64-linux-android=$NDK_BIN/llvm-ranlib" >> "$GITHUB_ENV"
+          echo "AR_aarch64-linux-android=$NDK_BIN/llvm-ar" >> "$GITHUB_ENV"
 
       - name: Instalar ImageMagick
         run: |
