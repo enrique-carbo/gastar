@@ -253,6 +253,42 @@ export function formatCurrency(
   round-trip del backup cifrado, contraseña incorrecta, versión incompatible,
   moneda faltante, rollback y el helper de archivos con el plugin fs.
 
+## Cómo explicar los cambios (instancia de aprendizaje)
+
+Este repositorio se usa también como espacio de aprendizaje. Cada desarrollo se
+explica **antes** y **después**; no alcanza con entregar el diff.
+
+### Antes de implementar (plan)
+
+1. **Contexto:** qué problema hay y qué restricciones impone el proyecto.
+2. **Opciones:** al menos dos alternativas reales cuando existan, no una sola.
+3. **Decisión propuesta y por qué:** criterio de seguridad, simpleza,
+   mobile-first o deuda técnica.
+4. **Alcance:** áreas y archivos que se tocan, y qué queda explícitamente afuera.
+5. **Verificación:** tests, casos de error y prueba manual prevista.
+6. **Riesgos y preguntas:** decisiones irreversibles, destructivas o de
+   arquitectura se confirman antes de escribir código.
+
+El nivel de detalle escala con el cambio: un fix pequeño puede ser un párrafo;
+una migración, cifrado o cambio de arquitectura requiere el plan completo.
+
+### Después de implementar (cierre)
+
+1. **Qué se hizo**, en lenguaje claro y sin repetir el diff línea por línea.
+2. **Decisiones finales y desvíos** respecto del plan, con el motivo.
+3. **Archivos clave** y el rol de cada uno.
+4. **Cómo se verificó**: comandos ejecutados y resultados.
+5. **Qué no se pudo probar** o queda pendiente, sin ocultarlo.
+6. **Qué aprender**: patrón reutilizable, trade-off o error a evitar.
+
+### Reglas de estilo
+
+- Explicar el **por qué**, no solo el **qué**.
+- Nombrar las alternativas descartadas y el criterio de descarte.
+- Ser explícito con los trade-offs y las limitaciones.
+- En el código, comentar el “por qué” en los puntos no obvios.
+- No presentar como terminado algo cuyos tests no pasan o no se corrieron.
+
 ## Tests
 
 - `pnpm typecheck` — tipos sin empaquetar. Es el loop rápido.
@@ -291,6 +327,8 @@ Si cambia una regla de negocio pura, se testea en `src/utils/`.
 - [ ] Ninguna suma mezcla libros de moneda distinta.
 - [ ] `pnpm check` pasa.
 - [ ] Probado al menos en un target de escritorio.
+- [ ] Se explicó el plan antes y el cierre después, con opciones, decisiones y
+      trade-offs.
 
 ## Anti-patrones prohibidos
 
