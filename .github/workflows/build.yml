@@ -183,6 +183,11 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           name: GASTAR ${{ github.ref_name }}
+          # Explícito: evita drafts sin tag si cambia el tipo de evento.
+          tag_name: ${{ github.ref_name }}
           draft: true
           generate_release_notes: true
+          # Si el glob no encuentra artefactos, fallar en vez de publicar
+          # una release vacía que parezca exitosa.
+          fail_on_unmatched_files: true
           files: artifacts/**/*

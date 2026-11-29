@@ -106,6 +106,11 @@ Android requiere `perl` y un compilador C; los runners de CI ya los tienen.
 
 La CI se dispara a mano (`workflow_dispatch`) o al pushear un tag `v*`.
 
+En cada tag, el job de release crea una release **draft** con los assets ya
+adjuntos. Mientras es draft, GitHub le da una URL `untagged-...`; hay que
+publicar ese draft, no crear otra release para el mismo tag (quedaría sin
+archivos).
+
 ## Desarrollo y verificación
 
 `pnpm build` empaqueta y chequea tipos, pero **no es el loop de desarrollo**:
