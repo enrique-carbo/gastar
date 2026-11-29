@@ -138,7 +138,7 @@ struct Manifest {
     app_version: String,
     exported_at: String,
     monedas: Vec<String>,
-    /// Ausente en backups viejos (texto plano). Presente desde v0.2.0.
+    /// Ausente en backups viejos (texto plano). Presente desde v0.2.1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     cifrado: Option<Cifrado>,
 }

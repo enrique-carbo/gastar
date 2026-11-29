@@ -162,7 +162,7 @@ afectan el flujo.
 - **Fase 2 — Backup cifrado (implementada):** Exportar/importar ZIP con
   `manifest.json` versionado y `data.enc` (AES-256-GCM). Se adelanta: es el
   seguro de datos antes de invertir tiempo en UI.
-- **Fase 2.5 — Cifrado en reposo (implementada en v0.2.0):** SQLCipher con
+- **Fase 2.5 — Cifrado en reposo (implementada en v0.2.1):** SQLCipher con
   contraseña maestra, pantalla de desbloqueo y bloqueo manual.
 - **Fase 3 — UI/UX (implementada):** Tailwind v4, Lucide, tema oscuro/claro
   persistido y navegación responsive (sidebar en escritorio, barra inferior en mobile).

@@ -25,7 +25,7 @@ Modelo "GnuCash lite sin partida doble real":
 - Montos `INTEGER` en unidades mínimas (ADR #4); timestamps con milisegundos.
 - Vistas de saldo por cuenta y flujo por libro.
 
-**Cifrado en reposo (v0.2.0):**
+**Cifrado en reposo (v0.2.1):**
 - La base es SQLCipher. Al abrir la app se pide una **contraseña maestra**; con
   Argon2id se deriva la clave y se aplica `PRAGMA key` a la conexión.
 - `boveda.json` guarda solo la sal y los parámetros del KDF. La clave vive en
