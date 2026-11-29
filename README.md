@@ -32,6 +32,9 @@ Modelo "GnuCash lite sin partida doble real":
   memoria mientras la app está desbloqueada y nunca se escribe en disco.
 - El botón **Bloquear** cierra el pool y descarta la clave. Si se olvida la
   contraseña no hay recuperación: por eso el backup también se cifra.
+- **Cambio de contraseña maestra** desde **Datos → Seguridad**. La base se
+  re-exporta a un archivo nuevo con `sqlcipher_export`, se verifica y recién
+  entonces se activa. Los backups ya exportados conservan su propia contraseña.
 
 **Fase 2 (backup cifrado):**
 - Exportar/importar un ZIP con `manifest.json` versionado y `data.enc`.

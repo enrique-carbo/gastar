@@ -21,7 +21,12 @@ use tauri::{AppHandle, Manager};
 use zeroize::Zeroizing;
 
 const ARCHIVO_BOVEDA: &str = "boveda.json";
+const ARCHIVO_BOVEDA_NUEVA: &str = "boveda.json.nuevo";
+const ARCHIVO_BOVEDA_VIEJA: &str = "boveda.json.viejo";
 const ARCHIVO_BD: &str = "gastar.db";
+/// Nombre alterno para el cambio de contraseña. Se alterna entre ambos para
+/// que el rekey nunca pise la base activa.
+const ARCHIVO_BD_REKEY: &str = "gastar.db.rekey";
 const VERSION_BOVEDA: u32 = 1;
 /// Parámetros recomendados por OWASP para Argon2id (19 MiB, 2 pasadas, 1 hilo).
 pub(crate) const M_COST: u32 = 19_456;
@@ -52,6 +57,10 @@ pub enum Error {
     ClaveCorta,
     #[error("contraseña incorrecta o base de datos dañada")]
     ClaveIncorrecta,
+    #[error("la contraseña nueva debe ser distinta de la actual")]
+    ClaveIgual,
+    #[error("la base re-exportada no pasó la verificación: {0}")]
+    Verificacion(String),
     #[error("no se encontró gastar.db; restaurá un backup o creá una bóveda nueva")]
     BdNoExiste,
     #[error(
@@ -112,6 +121,10 @@ impl BaseDatos {
     }
 }
 
+fn bd_por_defecto() -> String {
+    ARCHIVO_BD.to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct ConfigBoveda {
     version: u32,
@@ -120,6 +133,9 @@ struct ConfigBoveda {
     m_cost: u32,
     t_cost: u32,
     p_cost: u32,
+    /// Base activa. Ausente en boveda.json de v0.2.1: se asume `gastar.db`.
+    #[serde(default = "bd_por_defecto")]
+    db: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -134,6 +150,38 @@ fn ruta_boveda(app: &AppHandle) -> Result<PathBuf, Error> {
 
 fn ruta_bd(app: &AppHandle) -> Result<PathBuf, Error> {
     Ok(app.path().app_config_dir()?.join(ARCHIVO_BD))
+}
+
+fn ruta_bd_config(app: &AppHandle, config: &ConfigBoveda) -> Result<PathBuf, Error> {
+    Ok(app.path().app_config_dir()?.join(&config.db))
+}
+
+fn ruta_hermana(ruta: &Path, nombre: &str) -> PathBuf {
+    ruta.with_file_name(nombre)
+}
+
+/// Recupera la configuración si un cambio de clave quedó a mitad de camino.
+/// En Unix el rename de `boveda.json` es atómico; en Windows usamos un respaldo.
+fn recuperar_config(ruta: &Path) -> Result<(), Error> {
+    let vieja = ruta_hermana(ruta, ARCHIVO_BOVEDA_VIEJA);
+    let nueva = ruta_hermana(ruta, ARCHIVO_BOVEDA_NUEVA);
+    if !ruta.exists() && vieja.exists() {
+        std::fs::rename(&vieja, ruta)?;
+    }
+    if nueva.exists() {
+        let _ = std::fs::remove_file(nueva);
+    }
+    Ok(())
+}
+
+/// Borra una base y sus archivos WAL/SHM. Se usa solo sobre bases que ya no
+/// son la activa.
+fn limpiar_bd(ruta: &Path) {
+    for sufijo in ["", "-wal", "-shm"] {
+        let mut nombre = ruta.as_os_str().to_os_string();
+        nombre.push(sufijo);
+        let _ = std::fs::remove_file(PathBuf::from(nombre));
+    }
 }
 
 fn es_base_plana(ruta: &Path) -> bool {
@@ -171,7 +219,11 @@ fn apartar_base_plana(ruta: &Path) -> Result<Option<PathBuf>, Error> {
 }
 
 fn escribir_config(ruta: &Path, config: &ConfigBoveda) -> Result<(), Error> {
-    let temporal = ruta.with_extension("json.tmp");
+    let nombre = ruta
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or(ARCHIVO_BOVEDA);
+    let temporal = ruta.with_file_name(format!("{nombre}.tmp"));
     std::fs::write(&temporal, serde_json::to_vec_pretty(config)?)?;
     #[cfg(unix)]
     {
@@ -222,6 +274,12 @@ fn validar_config(config: &ConfigBoveda) -> Result<(), Error> {
         return Err(Error::BovedaInvalida(
             "parámetros de Argon2id fuera de rango".into(),
         ));
+    }
+    if config.db != ARCHIVO_BD && config.db != ARCHIVO_BD_REKEY {
+        return Err(Error::BovedaInvalida(format!(
+            "nombre de base inválido: {}",
+            config.db
+        )));
     }
     Ok(())
 }
@@ -339,11 +397,26 @@ fn boveda(app: &AppHandle) -> std::sync::Arc<BaseDatos> {
     std::sync::Arc::clone(app.state::<std::sync::Arc<BaseDatos>>().inner())
 }
 
+fn limpiar_temporales(app: &AppHandle, config: &ConfigBoveda) -> Result<(), Error> {
+    let dir = app.path().app_config_dir()?;
+    let alterno = if config.db == ARCHIVO_BD {
+        ARCHIVO_BD_REKEY
+    } else {
+        ARCHIVO_BD
+    };
+    limpiar_bd(&dir.join(alterno));
+    let _ = std::fs::remove_file(dir.join(ARCHIVO_BOVEDA_NUEVA));
+    let _ = std::fs::remove_file(dir.join(ARCHIVO_BOVEDA_VIEJA));
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn estado_boveda(app: AppHandle) -> Result<EstadoBoveda, Error> {
     let bd = boveda(&app);
+    let ruta_config = ruta_boveda(&app)?;
+    recuperar_config(&ruta_config)?;
     Ok(EstadoBoveda {
-        existe: ruta_boveda(&app)?.exists(),
+        existe: ruta_config.exists(),
         desbloqueada: bd.pool.read().await.is_some(),
     })
 }
@@ -356,12 +429,16 @@ pub async fn crear_boveda(app: AppHandle, clave: String) -> Result<(), Error> {
     }
     let ruta_config = ruta_boveda(&app)?;
     let ruta = ruta_bd(&app)?;
+    recuperar_config(&ruta_config)?;
     if ruta_config.exists() {
         return Err(Error::BovedaExistente);
     }
     if let Some(dir) = ruta.parent() {
         std::fs::create_dir_all(dir)?;
     }
+
+    // Limpieza de restos de un intento fallido de cambio de clave.
+    limpiar_bd(&ruta.with_file_name(ARCHIVO_BD_REKEY));
 
     match apartar_base_plana(&ruta)? {
         Some(respaldo) => eprintln!("GASTAR: base sin cifrar apartada en {}", respaldo.display()),
@@ -381,6 +458,7 @@ pub async fn crear_boveda(app: AppHandle, clave: String) -> Result<(), Error> {
         m_cost: M_COST,
         t_cost: T_COST,
         p_cost: P_COST,
+        db: ARCHIVO_BD.into(),
     };
     let clave_derivada = derivar_clave(&clave, &sal, M_COST, T_COST, P_COST)?;
 
@@ -405,6 +483,7 @@ pub async fn crear_boveda(app: AppHandle, clave: String) -> Result<(), Error> {
     }
 
     bd.guardar(pool).await;
+    limpiar_temporales(&app, &config)?;
     Ok(())
 }
 
@@ -412,6 +491,7 @@ pub async fn crear_boveda(app: AppHandle, clave: String) -> Result<(), Error> {
 pub async fn desbloquear(app: AppHandle, clave: String) -> Result<(), Error> {
     let bd = boveda(&app);
     let ruta_config = ruta_boveda(&app)?;
+    recuperar_config(&ruta_config)?;
     let config = leer_config(&ruta_config)?;
     if bd.pool.read().await.is_some() {
         return Ok(());
@@ -422,13 +502,221 @@ pub async fn desbloquear(app: AppHandle, clave: String) -> Result<(), Error> {
         .map_err(|e| Error::BovedaInvalida(format!("sal inválida: {e}")))?;
     let clave_derivada = derivar_clave(&clave, &sal, config.m_cost, config.t_cost, config.p_cost)?;
 
-    let ruta = ruta_bd(&app)?;
+    let ruta = ruta_bd_config(&app, &config)?;
     if !ruta.exists() {
         return Err(Error::BdNoExiste);
     }
     let pool = abrir_y_migrar(&ruta, clave_derivada.as_ref()).await?;
     bd.guardar(pool).await;
+    limpiar_temporales(&app, &config)?;
     Ok(())
+}
+
+fn escapar_sql(texto: &str) -> String {
+    texto.replace('\'', "''")
+}
+
+/// Copia la base activa a `destino` cifrada con `clave`, usando la conexión
+/// abierta (así incluye el estado actual de WAL).
+async fn exportar_base(pool: &SqlitePool, destino: &Path, clave: &[u8]) -> Result<(), Error> {
+    let mut conexion = pool.acquire().await?;
+    let attach = format!(
+        "ATTACH DATABASE '{}' AS rekey KEY \"x'{}'\"",
+        escapar_sql(&destino.to_string_lossy()),
+        clave_hex(clave)
+    );
+    sqlx::query(&attach).execute(&mut *conexion).await?;
+    let exportacion = sqlx::query("SELECT sqlcipher_export('rekey')")
+        .execute(&mut *conexion)
+        .await;
+    let _ = sqlx::query("DETACH DATABASE rekey")
+        .execute(&mut *conexion)
+        .await;
+    exportacion?;
+    Ok(())
+}
+
+async fn resumen_bd(pool: &SqlitePool) -> Result<Vec<i64>, Error> {
+    let mut resumen = Vec::new();
+    for sql in [
+        "SELECT COUNT(*) FROM sqlite_master",
+        "SELECT COUNT(*) FROM sqlite_master WHERE type IN ('trigger', 'view', 'index')",
+        "SELECT COUNT(*) FROM monedas",
+        "SELECT COUNT(*) FROM libros",
+        "SELECT COUNT(*) FROM cuentas",
+        "SELECT COUNT(*) FROM asientos",
+    ] {
+        resumen.push(sqlx::query_scalar::<_, i64>(sql).fetch_one(pool).await?);
+    }
+    Ok(resumen)
+}
+
+async fn verificar_copia(actual: &SqlitePool, ruta: &Path, clave: &[u8]) -> Result<(), Error> {
+    let copia = abrir_pool(ruta, clave).await?;
+    let resultado = async {
+        let integridad: String = sqlx::query_scalar("PRAGMA integrity_check")
+            .fetch_one(&copia)
+            .await?;
+        if integridad != "ok" {
+            return Err(Error::Verificacion(format!(
+                "integrity_check devolvió {integridad}"
+            )));
+        }
+        let antes = resumen_bd(actual).await?;
+        let despues = resumen_bd(&copia).await?;
+        if antes != despues {
+            return Err(Error::Verificacion(format!(
+                "los conteos no coinciden: origen {antes:?}, copia {despues:?}"
+            )));
+        }
+        Ok(())
+    }
+    .await;
+    copia.close().await;
+    resultado
+}
+
+#[cfg(unix)]
+fn activar_config(nueva: &Path, activa: &Path) -> Result<(), Error> {
+    std::fs::rename(nueva, activa)?;
+    Ok(())
+}
+
+/// En Windows no se puede renombrar sobre un archivo existente. Se aparta la
+/// configuración vieja y, si el proceso muere en el medio, `recuperar_config`
+/// la restaura al arrancar.
+#[cfg(windows)]
+fn activar_config(nueva: &Path, activa: &Path) -> Result<(), Error> {
+    let vieja = ruta_hermana(activa, ARCHIVO_BOVEDA_VIEJA);
+    if activa.exists() {
+        let _ = std::fs::remove_file(&vieja);
+        std::fs::rename(activa, &vieja)?;
+    }
+    std::fs::rename(nueva, activa)?;
+    Ok(())
+}
+
+/// Cambia la contraseña maestra re-exportando la base a un archivo nuevo.
+/// La base vieja y la configuración vieja se conservan hasta que la nueva
+/// copia está verificada y abierta.
+pub(crate) async fn cambiar_clave_en(
+    dir: &Path,
+    bd: &BaseDatos,
+    actual: &str,
+    nueva: &str,
+) -> Result<(), Error> {
+    if nueva.chars().count() < LARGO_CLAVE_MINIMO {
+        return Err(Error::ClaveCorta);
+    }
+    if actual == nueva {
+        return Err(Error::ClaveIgual);
+    }
+    if bd.pool.read().await.is_none() {
+        return Err(Error::Bloqueada);
+    }
+
+    let ruta_config = dir.join(ARCHIVO_BOVEDA);
+    recuperar_config(&ruta_config)?;
+    let config_vieja = leer_config(&ruta_config)?;
+    let ruta_bd_vieja = dir.join(&config_vieja.db);
+
+    // Verificar la contraseña actual contra la base activa.
+    let sal_vieja = BASE64
+        .decode(&config_vieja.salt)
+        .map_err(|e| Error::BovedaInvalida(format!("sal inválida: {e}")))?;
+    let clave_actual = derivar_clave(
+        actual,
+        &sal_vieja,
+        config_vieja.m_cost,
+        config_vieja.t_cost,
+        config_vieja.p_cost,
+    )?;
+    let prueba = abrir_pool(&ruta_bd_vieja, clave_actual.as_ref())
+        .await
+        .map_err(|_| Error::ClaveIncorrecta)?;
+    if sqlx::query_scalar::<_, i64>("SELECT count(*) FROM sqlite_master")
+        .fetch_one(&prueba)
+        .await
+        .is_err()
+    {
+        prueba.close().await;
+        return Err(Error::ClaveIncorrecta);
+    }
+    prueba.close().await;
+
+    let nombre_nueva = if config_vieja.db == ARCHIVO_BD {
+        ARCHIVO_BD_REKEY
+    } else {
+        ARCHIVO_BD
+    };
+    let ruta_bd_nueva = dir.join(nombre_nueva);
+    limpiar_bd(&ruta_bd_nueva);
+
+    let mut sal_nueva = [0u8; 16];
+    {
+        use argon2::password_hash::rand_core::{OsRng, RngCore};
+        OsRng.fill_bytes(&mut sal_nueva);
+    }
+    let clave_nueva = derivar_clave(nueva, &sal_nueva, M_COST, T_COST, P_COST)?;
+    let config_nueva = ConfigBoveda {
+        version: VERSION_BOVEDA,
+        kdf: "argon2id".into(),
+        salt: BASE64.encode(sal_nueva),
+        m_cost: M_COST,
+        t_cost: T_COST,
+        p_cost: P_COST,
+        db: nombre_nueva.into(),
+    };
+
+    let pool = bd.pool().await?;
+    if let Err(error) = exportar_base(&pool, &ruta_bd_nueva, clave_nueva.as_ref()).await {
+        limpiar_bd(&ruta_bd_nueva);
+        return Err(error);
+    }
+    if let Err(error) = verificar_copia(&pool, &ruta_bd_nueva, clave_nueva.as_ref()).await {
+        limpiar_bd(&ruta_bd_nueva);
+        return Err(error);
+    }
+    drop(pool);
+
+    let ruta_config_nueva = dir.join(ARCHIVO_BOVEDA_NUEVA);
+    escribir_config(&ruta_config_nueva, &config_nueva)?;
+
+    // Punto de commit: a partir de acá manda la configuración nueva.
+    bd.cerrar().await;
+    if let Err(error) = activar_config(&ruta_config_nueva, &ruta_config) {
+        let _ = escribir_config(&ruta_config, &config_vieja);
+        if let Ok(vieja) = abrir_y_migrar(&ruta_bd_vieja, clave_actual.as_ref()).await {
+            bd.guardar(vieja).await;
+        }
+        limpiar_bd(&ruta_bd_nueva);
+        return Err(error);
+    }
+
+    match abrir_y_migrar(&ruta_bd_nueva, clave_nueva.as_ref()).await {
+        Ok(pool) => bd.guardar(pool).await,
+        Err(error) => {
+            // Rollback: restaurar la configuración y la base anteriores.
+            let _ = escribir_config(&ruta_config, &config_vieja);
+            if let Ok(vieja) = abrir_y_migrar(&ruta_bd_vieja, clave_actual.as_ref()).await {
+                bd.guardar(vieja).await;
+            }
+            limpiar_bd(&ruta_bd_nueva);
+            return Err(error);
+        }
+    }
+
+    limpiar_bd(&ruta_bd_vieja);
+    let _ = std::fs::remove_file(dir.join(ARCHIVO_BOVEDA_NUEVA));
+    let _ = std::fs::remove_file(dir.join(ARCHIVO_BOVEDA_VIEJA));
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn cambiar_clave(app: AppHandle, actual: String, nueva: String) -> Result<(), Error> {
+    let bd = boveda(&app);
+    let dir = app.path().app_config_dir()?;
+    cambiar_clave_en(&dir, &bd, &actual, &nueva).await
 }
 
 #[tauri::command]
@@ -674,6 +962,158 @@ mod tests {
         assert_eq!(monto, 1500);
     }
 
+    #[tokio::test]
+    async fn exportar_a_clave_nueva_conserva_datos_y_esquema() {
+        let dir = tempfile::tempdir().expect("dir temporal");
+        let origen = dir.path().join(ARCHIVO_BD);
+        let destino = dir.path().join(ARCHIVO_BD_REKEY);
+        let clave_vieja = [1u8; 32];
+        let clave_nueva = [2u8; 32];
+
+        let pool = abrir_y_migrar(&origen, &clave_vieja).await.expect("origen");
+        sqlx::query("INSERT INTO libros (id, nombre, moneda) VALUES (?, ?, ?)")
+            .bind("11111111-1111-4111-8111-111111111111")
+            .bind("Casa")
+            .bind("ARS")
+            .execute(&pool)
+            .await
+            .expect("libro");
+        sqlx::query(
+            "INSERT INTO cuentas (id, libro_id, tipo, nombre, protegida)
+             VALUES (?, ?, 'activo', 'Efectivo', 0)",
+        )
+        .bind("22222222-2222-4222-8222-222222222222")
+        .bind("11111111-1111-4111-8111-111111111111")
+        .execute(&pool)
+        .await
+        .expect("cuenta");
+
+        exportar_base(&pool, &destino, &clave_nueva)
+            .await
+            .expect("exportar");
+        verificar_copia(&pool, &destino, &clave_nueva)
+            .await
+            .expect("verificar copia");
+
+        let copia = abrir_pool(&destino, &clave_nueva)
+            .await
+            .expect("abrir copia");
+        let nombre: String = sqlx::query_scalar("SELECT nombre FROM libros")
+            .fetch_one(&copia)
+            .await
+            .expect("leer libro");
+        assert_eq!(nombre, "Casa");
+        let cuentas: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM cuentas")
+            .fetch_one(&copia)
+            .await
+            .expect("contar cuentas");
+        assert_eq!(cuentas, 1);
+        copia.close().await;
+
+        if let Ok(con_vieja) = abrir_pool(&destino, &clave_vieja).await {
+            assert!(
+                sqlx::query_scalar::<_, i64>("SELECT count(*) FROM sqlite_master")
+                    .fetch_one(&con_vieja)
+                    .await
+                    .is_err(),
+                "la clave vieja no debe abrir la copia"
+            );
+            con_vieja.close().await;
+        }
+
+        pool.close().await;
+    }
+
+    #[tokio::test]
+    async fn cambiar_clave_reexporta_y_alterna_la_base() {
+        let dir = tempfile::tempdir().expect("dir temporal");
+        let ruta_config = dir.path().join(ARCHIVO_BOVEDA);
+        let ruta_bd = dir.path().join(ARCHIVO_BD);
+        let clave_actual = "clave-actual-123";
+        let clave_nueva = "clave-nueva-456";
+        let clave_tercera = "clave-tercera-789";
+
+        let sal = [4u8; 16];
+        let clave = derivar_clave(clave_actual, &sal, M_COST, T_COST, P_COST).expect("derivar");
+        let config = ConfigBoveda {
+            version: VERSION_BOVEDA,
+            kdf: "argon2id".into(),
+            salt: BASE64.encode(sal),
+            m_cost: M_COST,
+            t_cost: T_COST,
+            p_cost: P_COST,
+            db: ARCHIVO_BD.into(),
+        };
+        escribir_config(&ruta_config, &config).expect("config");
+        let pool = abrir_y_migrar(&ruta_bd, clave.as_ref())
+            .await
+            .expect("base");
+        sqlx::query("INSERT INTO libros (id, nombre, moneda) VALUES (?, ?, ?)")
+            .bind("11111111-1111-4111-8111-111111111111")
+            .bind("Casa")
+            .bind("ARS")
+            .execute(&pool)
+            .await
+            .expect("libro");
+
+        let bd = BaseDatos::default();
+        bd.guardar(pool).await;
+
+        cambiar_clave_en(dir.path(), &bd, clave_actual, clave_nueva)
+            .await
+            .expect("primer cambio");
+        let config_1 = leer_config(&ruta_config).expect("config 1");
+        assert_eq!(config_1.db, ARCHIVO_BD_REKEY);
+        assert!(!ruta_bd.exists(), "la base vieja se elimina");
+        assert!(dir.path().join(ARCHIVO_BD_REKEY).exists());
+
+        let pool_1 = bd.pool().await.expect("pool nuevo");
+        let nombre: String = sqlx::query_scalar("SELECT nombre FROM libros")
+            .fetch_one(&pool_1)
+            .await
+            .expect("leer libro");
+        assert_eq!(nombre, "Casa");
+        drop(pool_1);
+
+        let error = cambiar_clave_en(dir.path(), &bd, "incorrecta", "otra-clave-000")
+            .await
+            .expect_err("clave actual incorrecta");
+        assert!(matches!(error, Error::ClaveIncorrecta));
+        assert_eq!(
+            leer_config(&ruta_config).expect("config intacta").db,
+            ARCHIVO_BD_REKEY
+        );
+
+        cambiar_clave_en(dir.path(), &bd, clave_nueva, clave_tercera)
+            .await
+            .expect("segundo cambio");
+        let config_2 = leer_config(&ruta_config).expect("config 2");
+        assert_eq!(config_2.db, ARCHIVO_BD);
+        assert!(!dir.path().join(ARCHIVO_BD_REKEY).exists());
+        assert!(ruta_bd.exists());
+
+        let sal_2 = BASE64.decode(&config_2.salt).expect("sal");
+        let clave_2 = derivar_clave(
+            clave_tercera,
+            &sal_2,
+            config_2.m_cost,
+            config_2.t_cost,
+            config_2.p_cost,
+        )
+        .expect("derivar final");
+        let comprobacion = abrir_pool(&ruta_bd, clave_2.as_ref())
+            .await
+            .expect("abrir con clave final");
+        let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM libros")
+            .fetch_one(&comprobacion)
+            .await
+            .expect("contar libros");
+        assert_eq!(total, 1);
+        comprobacion.close().await;
+
+        bd.cerrar().await;
+    }
+
     #[test]
     fn la_configuracion_solo_guarda_sal_y_parametros() {
         let dir = tempfile::tempdir().expect("dir temporal");
@@ -685,19 +1125,49 @@ mod tests {
             m_cost: M_COST,
             t_cost: T_COST,
             p_cost: P_COST,
+            db: ARCHIVO_BD.into(),
         };
         escribir_config(&ruta, &config).expect("escribir config");
 
         let texto = std::fs::read_to_string(&ruta).expect("leer config");
         let json: serde_json::Value = serde_json::from_str(&texto).expect("json");
         let objeto = json.as_object().expect("objeto");
-        assert_eq!(objeto.len(), 6, "no debe haber campos extra");
+        assert_eq!(objeto.len(), 7, "no debe haber campos extra");
         assert!(!texto.contains("clave"));
         assert!(!texto.contains("password"));
 
         let leida = leer_config(&ruta).expect("leer config");
         assert_eq!(leida.salt, config.salt);
         assert_eq!(leida.m_cost, M_COST);
+        assert_eq!(leida.db, ARCHIVO_BD);
+    }
+
+    #[test]
+    fn una_config_vieja_sin_db_usa_gastar_db() {
+        let texto = format!(
+            r#"{{"version":1,"kdf":"argon2id","salt":"{}","m_cost":{M_COST},"t_cost":{T_COST},"p_cost":{P_COST}}}"#,
+            BASE64.encode([1u8; 16])
+        );
+        let config: ConfigBoveda = serde_json::from_str(&texto).expect("config vieja");
+        assert_eq!(config.db, ARCHIVO_BD);
+        validar_config(&config).expect("config válida");
+    }
+
+    #[test]
+    fn rechaza_nombres_de_base_inseguros() {
+        let config = ConfigBoveda {
+            version: VERSION_BOVEDA,
+            kdf: "argon2id".into(),
+            salt: BASE64.encode([9u8; 16]),
+            m_cost: M_COST,
+            t_cost: T_COST,
+            p_cost: P_COST,
+            db: "../otra.db".into(),
+        };
+        assert!(matches!(
+            validar_config(&config),
+            Err(Error::BovedaInvalida(_))
+        ));
     }
 
     #[test]

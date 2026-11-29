@@ -19,6 +19,7 @@ import { AsientosPanel } from "./components/AsientosPanel";
 import { BackupPanel } from "./components/BackupPanel";
 import { CuentasPanel } from "./components/CuentasPanel";
 import { LibrosPanel } from "./components/LibrosPanel";
+import { SeguridadPanel } from "./components/SeguridadPanel";
 import {
   boton,
   colorRaiz,
@@ -549,7 +550,12 @@ function Aplicacion({ onBloquear }: { onBloquear: () => void }) {
                     ejecutar={ejecutar}
                   />
                 )}
-                {pestana === "datos" && <BackupPanel recargar={recargar} />}
+                {pestana === "datos" && (
+                  <div className="space-y-10">
+                    <SeguridadPanel />
+                    <BackupPanel recargar={recargar} />
+                  </div>
+                )}
               </div>
             )}
           </main>

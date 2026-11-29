@@ -154,6 +154,7 @@ afectan el flujo.
 | 14 | Soft delete por defecto; hard delete **restringido** a cuentas sin movimientos, y las 5 raíces sembradas no se eliminan ni se archivan | No se puede borrar historia contable ni la estructura base del árbol por accidente; las raíces creadas por el usuario quedan libres. |
 | 15 | **Base cifrada con SQLCipher y contraseña maestra** | Offline-first no debe significar datos legibles: cualquiera con el archivo podría leer las finanzas. Argon2id + `PRAGMA key`; sin usuarios ni recuperación. |
 | 16 | **Backups cifrados con AES-256-GCM** | Un backup en texto plano anula el cifrado de la base. Cada backup lleva su propia sal y nonce; la contraseña se elige al exportar. |
+| 17 | **Cambio de clave por re-exportación, no `PRAGMA rekey` in-place** | Una interrupción durante el rekey in-place puede dejar la base inutilizable. Se exporta a una base nueva, se verifica con `integrity_check` y conteos, y recién entonces `boveda.json` apunta a la nueva. La vieja se borra al final. |
 
 ## 6. Roadmap
 
@@ -163,7 +164,8 @@ afectan el flujo.
   `manifest.json` versionado y `data.enc` (AES-256-GCM). Se adelanta: es el
   seguro de datos antes de invertir tiempo en UI.
 - **Fase 2.5 — Cifrado en reposo (implementada en v0.2.1):** SQLCipher con
-  contraseña maestra, pantalla de desbloqueo y bloqueo manual.
+  contraseña maestra, pantalla de desbloqueo, bloqueo manual y cambio de
+  contraseña por re-exportación.
 - **Fase 3 — UI/UX (implementada):** Tailwind v4, Lucide, tema oscuro/claro
   persistido y navegación responsive (sidebar en escritorio, barra inferior en mobile).
 - **Fase 4 — Builds:** Instaladores Linux/Windows. APK Android.

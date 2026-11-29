@@ -215,14 +215,21 @@ export function formatCurrency(
 
 ### Bóveda y cifrado
 
-- `boveda.json` guarda `{version, kdf, salt, m_cost, t_cost, p_cost}`. **Nunca**
-  la contraseña ni la clave derivada. La clave solo vive en memoria.
+- `boveda.json` guarda `{version, kdf, salt, m_cost, t_cost, p_cost, db}`.
+  **Nunca** la contraseña ni la clave derivada. La clave solo vive en memoria.
 - Derivación: Argon2id (19 MiB, 2 pasadas, 1 hilo) → 32 bytes. SQLCipher recibe
   la clave cruda con `PRAGMA key = "x'<64 hex>'"`, aplicada en cada conexión.
 - La bóveda se crea una vez (`crear_boveda`); luego se abre con `desbloquear` y
   se cierra con `bloquear` (cierra el pool y descarta la clave).
 - Si aparece una `gastar.db` plana al crear la bóveda, se aparta con sufijo
   `.sin-cifrar-<timestamp>`; no se borra ni se importa sola.
+- **Cambio de contraseña:** nunca `PRAGMA rekey` in-place. La base activa se
+  exporta con `sqlcipher_export` a `gastar.db.rekey` (o de vuelta a
+  `gastar.db`, alternando), se verifica con `PRAGMA integrity_check` y los
+  conteos de tablas, triggers, vistas e índices, y recién entonces se activa
+  `boveda.json.nuevo`. La base vieja se borra al final. `boveda.json.db`
+  indica cuál está activa; los archivos viejos sin `db` se leen como
+  `gastar.db`. Los backups ya exportados conservan su propia contraseña.
 - Prohibido guardar la clave en `localStorage`, en logs o en variables globales
   del frontend.
 - El backup se cifra con AES-256-GCM, AAD `gastar-backup-v1`, sal de 16 bytes y
@@ -250,6 +257,7 @@ export function formatCurrency(
   `content://` de Android (SAF) además de rutas normales. **No usar `std::fs`**
   para archivos elegidos por el usuario.
 - Tests: `cargo test` (`pnpm test:rust`) cubre el cifrado real de SQLCipher,
+  el cambio de contraseña (re-exportación, verificación y alternancia de base),
   round-trip del backup cifrado, contraseña incorrecta, versión incompatible,
   moneda faltante, rollback y el helper de archivos con el plugin fs.
 
@@ -354,3 +362,5 @@ Si cambia una regla de negocio pura, se testea en `src/utils/`.
 - ❌ **Guardar la contraseña maestra o la clave derivada** en disco,
   `localStorage`, logs o variables globales del frontend.
 - ❌ **Volver a SQLite plano o `tauri-plugin-sql`** para datos de usuario.
+- ❌ **Cambiar la contraseña con `PRAGMA rekey` in-place**: una interrupción
+  puede dejar la base inutilizable. Exportar, verificar y cambiar el puntero.

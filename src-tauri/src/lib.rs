@@ -12,6 +12,7 @@ pub fn run() {
             db::estado_boveda,
             db::crear_boveda,
             db::desbloquear,
+            db::cambiar_clave,
             db::bloquear,
             db::db_consultar,
             db::db_ejecutar,

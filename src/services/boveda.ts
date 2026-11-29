@@ -24,3 +24,11 @@ export function desbloquear(clave: string): Promise<void> {
 export function bloquear(): Promise<void> {
   return invoke<void>("bloquear");
 }
+
+/**
+ * Cambia la contraseña maestra. La app sigue desbloqueada con la clave nueva.
+ * Los backups existentes conservan la contraseña con la que se exportaron.
+ */
+export function cambiarClave(actual: string, nueva: string): Promise<void> {
+  return invoke<void>("cambiar_clave", { actual, nueva });
+}
