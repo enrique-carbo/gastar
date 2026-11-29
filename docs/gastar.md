@@ -28,6 +28,8 @@ con N líneas y debe/haber.
 6. **Complejidad por capas.** Cuando una feature es intrínsecamente compleja
    (multi-moneda, sync), se implementa en fases: primero lo simple y correcto,
    luego lo completo. Nunca todo de golpe.
+7. **Datos cifrados en reposo.** La base y los backups se cifran. No se dejan
+   archivos con datos financieros legibles en disco ni en la nube.
 
 ## 3. Stack técnico
 
@@ -35,7 +37,7 @@ con N líneas y debe/haber.
 |---|---|
 | Shell nativo | Tauri 2 |
 | Backend | Rust (migraciones) |
-| Base de datos | SQLite (via `tauri-plugin-sql`) |
+| Base de datos | SQLite + SQLCipher (via `sqlx` en Rust) |
 | Frontend | React + TypeScript |
 | Estilos | Tailwind CSS v4 |
 | Iconos | Lucide |
@@ -124,6 +126,11 @@ afectan el flujo.
 > libro. En Fase 6 se añadirán opcionalmente `moneda`, `tipo_cambio` y
 > `monto_moneda_libro`, también en unidades mínimas.
 
+> **Cifrado:** no hay tabla de usuarios ni de sesiones. La base es un archivo
+> SQLCipher y `boveda.json` solo contiene la sal y los parámetros de Argon2id.
+> La contraseña maestra se pide en cada apertura y la clave derivada vive en
+> memoria hasta que se bloquea la app.
+
 > Ver `docs/schema.sql` para el DDL completo con constraints, triggers, vistas e
 > índices.
 
@@ -145,13 +152,18 @@ afectan el flujo.
 | 12 | Toggle de tema manual (sin librería) | Cero dependencias. ~20 líneas. |
 | 13 | **Saldo inicial vía `Patrimonio / Apertura`** | Convención de GnuCash (`Equity:Opening Balance`); evita una cuenta mágica. |
 | 14 | Soft delete por defecto; hard delete **restringido** a cuentas sin movimientos, y las 5 raíces sembradas no se eliminan ni se archivan | No se puede borrar historia contable ni la estructura base del árbol por accidente; las raíces creadas por el usuario quedan libres. |
+| 15 | **Base cifrada con SQLCipher y contraseña maestra** | Offline-first no debe significar datos legibles: cualquiera con el archivo podría leer las finanzas. Argon2id + `PRAGMA key`; sin usuarios ni recuperación. |
+| 16 | **Backups cifrados con AES-256-GCM** | Un backup en texto plano anula el cifrado de la base. Cada backup lleva su propia sal y nonce; la contraseña se elige al exportar. |
 
 ## 6. Roadmap
 
 - **Fase 1 — Core:** CRUD de libros, cuentas y asientos. SQLite + migraciones.
   Árbol único por libro, asientos de dos patas, saldos por cuenta y flujo.
-- **Fase 2 — Backup:** Exportar/importar ZIP con `manifest.json` versionado.
-  Se adelanta: es el seguro de datos antes de invertir tiempo en UI.
+- **Fase 2 — Backup cifrado (implementada):** Exportar/importar ZIP con
+  `manifest.json` versionado y `data.enc` (AES-256-GCM). Se adelanta: es el
+  seguro de datos antes de invertir tiempo en UI.
+- **Fase 2.5 — Cifrado en reposo (implementada en v0.2.0):** SQLCipher con
+  contraseña maestra, pantalla de desbloqueo y bloqueo manual.
 - **Fase 3 — UI/UX (implementada):** Tailwind v4, Lucide, tema oscuro/claro
   persistido y navegación responsive (sidebar en escritorio, barra inferior en mobile).
 - **Fase 4 — Builds:** Instaladores Linux/Windows. APK Android.
@@ -168,6 +180,8 @@ afectan el flujo.
 - Reportes contables formales (balance general, estado de resultados).
 - Inversiones, acciones y commodities (GnuCash sí lo hace; GASTAR no).
 - Sync en tiempo real.
+- Recuperación de la contraseña maestra: sin usuarios ni servidor no hay
+  escrow; la única vía es recordarla o restaurar un backup cifrado.
 
 Estas features están **previstas** en el modelo, pero no se implementan hasta
 que el core esté sólido.

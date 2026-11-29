@@ -7,7 +7,7 @@ El diseño y las decisiones viven en `docs/`:
 - `docs/schema.sql` — fuente de verdad del esquema SQLite.
 - `docs/SKILL.md` — convenciones de código.
 
-## Estado: Fase 1 (core) — modelo v2
+## Estado: Fase 1 (core) + Fase 2 (backup cifrado) — modelo v2
 
 Modelo "GnuCash lite sin partida doble real":
 
@@ -19,15 +19,28 @@ Modelo "GnuCash lite sin partida doble real":
 - **Asiento de dos patas**: cuenta origen → cuenta destino, monto positivo.
 - Al crear un libro se siembran sus raíces: Activos, Pasivos, Patrimonio,
   Ingresos, Gastos y Patrimonio/Apertura.
-- CRUD de libros, cuentas y asientos con SQLite vía `tauri-plugin-sql`.
+- CRUD de libros, cuentas y asientos sobre SQLCipher vía comandos Rust
+  (`sqlx`).
 - Moneda base por libro, sin conversión.
 - Montos `INTEGER` en unidades mínimas (ADR #4); timestamps con milisegundos.
 - Vistas de saldo por cuenta y flujo por libro.
 
-**Fase 2 (backup):**
-- Exportar/importar un ZIP con `manifest.json` versionado y `data.json`.
-- La importación valida el manifiesto, las monedas y reemplaza los datos en una
-  transacción: si algo falla, la base queda intacta.
+**Cifrado en reposo (v0.2.0):**
+- La base es SQLCipher. Al abrir la app se pide una **contraseña maestra**; con
+  Argon2id se deriva la clave y se aplica `PRAGMA key` a la conexión.
+- `boveda.json` guarda solo la sal y los parámetros del KDF. La clave vive en
+  memoria mientras la app está desbloqueada y nunca se escribe en disco.
+- El botón **Bloquear** cierra el pool y descarta la clave. Si se olvida la
+  contraseña no hay recuperación: por eso el backup también se cifra.
+
+**Fase 2 (backup cifrado):**
+- Exportar/importar un ZIP con `manifest.json` versionado y `data.enc`.
+- `data.enc` es `data.json` cifrado con AES-256-GCM y una clave derivada con
+  Argon2id de la contraseña que se elige al exportar. El manifiesto guarda sal,
+  nonce y parámetros del KDF.
+- La importación valida el manifiesto, descifra, valida las monedas y reemplaza
+  los datos en una transacción: si algo falla, la base queda intacta. Sigue
+  aceptando los backups viejos con `data.json` en texto plano.
 - La lectura/escritura usa `tauri-plugin-fs` (`FsExt`): rutas normales en
   escritorio y URIs `content://` de Android (SAF) en mobile. Pendiente probarlo
   en un dispositivo/emulador.
@@ -48,14 +61,19 @@ pnpm install
 pnpm tauri dev
 ```
 
-La base se crea en el directorio de configuración de la app
-(`~/.config/ar.com.gastar/gastar.db` en Linux).
+La base cifrada se crea en el directorio de configuración de la app
+(`~/.config/ar.com.gastar/gastar.db` en Linux) junto a `boveda.json`.
+
+Si al crear la bóveda existe una `gastar.db` sin cifrar (de versiones previas),
+se aparta como `gastar.db.sin-cifrar-<timestamp>` en vez de borrarla. Esos datos
+no se importan automáticamente: exportalos con la versión anterior si los
+necesitás.
 
 Las migraciones viven en `src-tauri/migrations/` y son **inmutables**:
 `001_esquema_inicial.sql` es el baseline. Para cambiar el esquema se agrega una
-migración nueva (`002_...sql`), se registra en `src-tauri/src/lib.rs` y se
-actualiza `docs/schema.sql`. `pnpm test:migraciones` verifica que migraciones y
-`docs/schema.sql` describan el mismo esquema.
+migración nueva (`002_...sql`), se registra en `src-tauri/src/db.rs` (constante
+`MIGRACIONES`) y se actualiza `docs/schema.sql`. `pnpm test:migraciones`
+verifica que migraciones y `docs/schema.sql` describan el mismo esquema.
 
 ## Iconos
 
@@ -81,6 +99,11 @@ icono por defecto de Tauri.
   SDK/NDK, `ANDROID_HOME`/`NDK_HOME` y los targets de Rust; ver la
   [guía de prerequisites](https://v2.tauri.app/start/prerequisites/#android).
 
+SQLCipher se compila con OpenSSL vendorizado
+(`libsqlite3-sys` con `bundled-sqlcipher-vendored-openssl`), así que no depende
+de la libssl del sistema. La primera compilación es más lenta y en Windows y
+Android requiere `perl` y un compilador C; los runners de CI ya los tienen.
+
 La CI se dispara a mano (`workflow_dispatch`) o al pushear un tag `v*`.
 
 ## Desarrollo y verificación
@@ -93,7 +116,7 @@ pnpm typecheck   # tsc --noEmit, rápido
 pnpm test        # utilidades: dinero, fechas, signos, árbol (Vitest)
 pnpm test:sql    # esquema, triggers y vistas (Node + node:sqlite)
 pnpm test:migraciones # migraciones y docs/schema.sql coinciden
-pnpm test:rust   # backup: round-trip, versión, monedas y rollback
+pnpm test:rust   # cifrado SQLCipher y backup: round-trip, versión, monedas y rollback
 pnpm check       # typecheck + test + test:sql + test:migraciones + test:rust
 ```
 

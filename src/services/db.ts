@@ -1,4 +1,4 @@
-import Database from "@tauri-apps/plugin-sql";
+import { invoke } from "@tauri-apps/api/core";
 import type {
   Asiento,
   Cuenta,
@@ -19,12 +19,31 @@ import {
   validarTipoCuenta,
 } from "../utils/validaciones";
 
-const RUTA_BD = "sqlite:gastar.db";
-let conexion: Promise<Database> | null = null;
+/**
+ * Superficie mínima que usan los servicios. La conexión real (SQLCipher) vive
+ * en Rust y solo existe mientras la bóveda está desbloqueada; acá solo se
+ * reenvían las consultas parametrizadas.
+ */
+export interface Conexion {
+  select<T>(sql: string, params?: unknown[]): Promise<T>;
+  execute(sql: string, params?: unknown[]): Promise<{ rowsAffected: number }>;
+}
 
-export function db(): Promise<Database> {
-  if (!conexion) conexion = Database.load(RUTA_BD);
-  return conexion;
+const conexion: Conexion = {
+  select<T>(sql: string, params: unknown[] = []): Promise<T> {
+    return invoke<T>("db_consultar", { sql, params });
+  },
+  async execute(
+    sql: string,
+    params: unknown[] = [],
+  ): Promise<{ rowsAffected: number }> {
+    const rowsAffected = await invoke<number>("db_ejecutar", { sql, params });
+    return { rowsAffected };
+  },
+};
+
+export function db(): Promise<Conexion> {
+  return Promise.resolve(conexion);
 }
 
 interface CuentaBasica {
@@ -33,7 +52,7 @@ interface CuentaBasica {
 }
 
 async function validarCuentaDelLibro(
-  conn: Database,
+  conn: Conexion,
   cuentaId: string,
   libroId: string,
 ): Promise<CuentaBasica> {

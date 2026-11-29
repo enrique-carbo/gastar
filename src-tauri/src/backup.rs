@@ -2,23 +2,33 @@ use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Read, Write};
 use std::str::FromStr;
 
+use aes_gcm::aead::{Aead, Payload};
+use aes_gcm::{Aes256Gcm, KeyInit, Nonce};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use serde::{Deserialize, Serialize, Serializer};
 use sqlx::{Row, SqlitePool};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_fs::{FilePath, FsExt, OpenOptions};
-use tauri_plugin_sql::{DbInstances, DbPool};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
-const DB_URL: &str = "sqlite:gastar.db";
+use crate::db::{BaseDatos, LARGO_CLAVE_MINIMO, M_COST, P_COST, T_COST, derivar_clave};
+
 const SCHEMA_VERSION: u32 = 1;
 const ARCHIVO_MANIFEST: &str = "manifest.json";
 const ARCHIVO_DATOS: &str = "data.json";
+const ARCHIVO_DATOS_CIFRADO: &str = "data.enc";
+const AAD_BACKUP: &[u8] = b"gastar-backup-v1";
+const LARGO_SAL: usize = 16;
+const LARGO_NONCE: usize = 12;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("la base de datos no está cargada; abrí la app y volvé a intentar")]
+    #[error("la base de datos está bloqueada; desbloqueá la bóveda primero")]
     DbNoCargada,
+    #[error(transparent)]
+    BaseDatos(#[from] crate::db::Error),
     #[error("no se pudo leer o escribir el archivo: {0}")]
     Io(#[from] std::io::Error),
     #[error("backup inválido: {0}")]
@@ -29,6 +39,14 @@ pub enum Error {
     MonedaFaltante(String),
     #[error("backup incoherente: {0}")]
     Datos(String),
+    #[error("la contraseña del backup debe tener al menos {LARGO_CLAVE_MINIMO} caracteres")]
+    ClaveCorta,
+    #[error("el backup está cifrado; ingresá su contraseña")]
+    ClaveRequerida,
+    #[error("no se pudo descifrar el backup: contraseña incorrecta o archivo dañado")]
+    ClaveIncorrecta,
+    #[error("backup cifrado inválido: {0}")]
+    Cifrado(String),
     #[error(transparent)]
     Sqlx(#[from] sqlx::Error),
     #[error(transparent)]
@@ -103,11 +121,26 @@ struct DatosBackup {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct Cifrado {
+    algoritmo: String,
+    kdf: String,
+    salt: String,
+    nonce: String,
+    m_cost: u32,
+    t_cost: u32,
+    p_cost: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Manifest {
     schema_version: u32,
     app_version: String,
     exported_at: String,
     monedas: Vec<String>,
+    /// Ausente en backups viejos (texto plano). Presente desde v0.2.0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    cifrado: Option<Cifrado>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -118,23 +151,101 @@ pub struct ResumenBackup {
     pub monedas: usize,
 }
 
-/// Genera el ZIP de backup en memoria. Devuelve los bytes y un resumen.
-pub async fn exportar(pool: &SqlitePool) -> Result<(Vec<u8>, ResumenBackup), Error> {
-    let monedas = sqlx::query(
-        "SELECT codigo, simbolo, decimales, nombre_i18n FROM monedas ORDER BY codigo",
-    )
-    .fetch_all(pool)
-    .await?
-    .into_iter()
-    .map(|fila| -> Result<Moneda, Error> {
-        Ok(Moneda {
-            codigo: fila.try_get("codigo")?,
-            simbolo: fila.try_get("simbolo")?,
-            decimales: fila.try_get("decimales")?,
-            nombre_i18n: fila.try_get("nombre_i18n")?,
-        })
-    })
-    .collect::<Result<Vec<_>, _>>()?;
+fn aleatorio<const N: usize>() -> [u8; N] {
+    use argon2::password_hash::rand_core::{OsRng, RngCore};
+    let mut bytes = [0u8; N];
+    OsRng.fill_bytes(&mut bytes);
+    bytes
+}
+
+fn cifrar(clave: &str, datos: &[u8]) -> Result<(Cifrado, Vec<u8>), Error> {
+    if clave.chars().count() < LARGO_CLAVE_MINIMO {
+        return Err(Error::ClaveCorta);
+    }
+    let sal: [u8; LARGO_SAL] = aleatorio();
+    let nonce: [u8; LARGO_NONCE] = aleatorio();
+    let clave_derivada = derivar_clave(clave, &sal, M_COST, T_COST, P_COST)?;
+    let cifrador = Aes256Gcm::new_from_slice(clave_derivada.as_ref())
+        .map_err(|e| Error::Cifrado(e.to_string()))?;
+    let contenido = cifrador
+        .encrypt(
+            Nonce::from_slice(&nonce),
+            Payload {
+                msg: datos,
+                aad: AAD_BACKUP,
+            },
+        )
+        .map_err(|e| Error::Cifrado(e.to_string()))?;
+    let metadatos = Cifrado {
+        algoritmo: "AES-256-GCM".into(),
+        kdf: "argon2id".into(),
+        salt: BASE64.encode(sal),
+        nonce: BASE64.encode(nonce),
+        m_cost: M_COST,
+        t_cost: T_COST,
+        p_cost: P_COST,
+    };
+    Ok((metadatos, contenido))
+}
+
+fn descifrar(clave: &str, cifrado: &Cifrado, contenido: &[u8]) -> Result<Vec<u8>, Error> {
+    if cifrado.algoritmo != "AES-256-GCM" {
+        return Err(Error::Cifrado(format!(
+            "algoritmo {} no soportado",
+            cifrado.algoritmo
+        )));
+    }
+    if cifrado.kdf != "argon2id" {
+        return Err(Error::Cifrado(format!("KDF {} no soportado", cifrado.kdf)));
+    }
+    if !(8_192..=1_048_576).contains(&cifrado.m_cost)
+        || !(1..=10).contains(&cifrado.t_cost)
+        || !(1..=8).contains(&cifrado.p_cost)
+    {
+        return Err(Error::Cifrado(
+            "parámetros de Argon2id fuera de rango".into(),
+        ));
+    }
+    let sal = BASE64
+        .decode(&cifrado.salt)
+        .map_err(|e| Error::Cifrado(format!("sal inválida: {e}")))?;
+    let nonce = BASE64
+        .decode(&cifrado.nonce)
+        .map_err(|e| Error::Cifrado(format!("nonce inválido: {e}")))?;
+    if nonce.len() != LARGO_NONCE {
+        return Err(Error::Cifrado("nonce inválido".into()));
+    }
+    let clave_derivada =
+        derivar_clave(clave, &sal, cifrado.m_cost, cifrado.t_cost, cifrado.p_cost)?;
+    let cifrador = Aes256Gcm::new_from_slice(clave_derivada.as_ref())
+        .map_err(|e| Error::Cifrado(e.to_string()))?;
+    cifrador
+        .decrypt(
+            Nonce::from_slice(&nonce),
+            Payload {
+                msg: contenido,
+                aad: AAD_BACKUP,
+            },
+        )
+        .map_err(|_| Error::ClaveIncorrecta)
+}
+
+/// Genera el ZIP de backup en memoria, cifrado con la contraseña indicada.
+pub async fn exportar(pool: &SqlitePool, clave: &str) -> Result<(Vec<u8>, ResumenBackup), Error> {
+    let monedas =
+        sqlx::query("SELECT codigo, simbolo, decimales, nombre_i18n FROM monedas ORDER BY codigo")
+            .fetch_all(pool)
+            .await?
+            .into_iter()
+            .map(|fila| -> Result<Moneda, Error> {
+                Ok(Moneda {
+                    codigo: fila.try_get("codigo")?,
+                    simbolo: fila.try_get("simbolo")?,
+                    decimales: fila.try_get("decimales")?,
+                    nombre_i18n: fila.try_get("nombre_i18n")?,
+                })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
 
     let libros = sqlx::query(
         "SELECT id, nombre, descripcion, moneda, created_at, updated_at, archived
@@ -202,17 +313,10 @@ pub async fn exportar(pool: &SqlitePool) -> Result<(Vec<u8>, ResumenBackup), Err
     })
     .collect::<Result<Vec<_>, _>>()?;
 
-    let exportado_en: String =
-        sqlx::query_scalar("SELECT strftime('%Y-%m-%dT%H:%M:%fZ','now')")
-            .fetch_one(pool)
-            .await?;
+    let exportado_en: String = sqlx::query_scalar("SELECT strftime('%Y-%m-%dT%H:%M:%fZ','now')")
+        .fetch_one(pool)
+        .await?;
 
-    let manifest = Manifest {
-        schema_version: SCHEMA_VERSION,
-        app_version: env!("CARGO_PKG_VERSION").to_string(),
-        exported_at: exportado_en,
-        monedas: monedas.iter().map(|m| m.codigo.clone()).collect(),
-    };
     let resumen = ResumenBackup {
         libros: libros.len(),
         cuentas: cuentas.len(),
@@ -225,16 +329,25 @@ pub async fn exportar(pool: &SqlitePool) -> Result<(Vec<u8>, ResumenBackup), Err
         cuentas,
         asientos,
     };
+    let json_datos = serde_json::to_vec_pretty(&datos)?;
+    let (cifrado, contenido) = cifrar(clave, &json_datos)?;
+
+    let manifest = Manifest {
+        schema_version: SCHEMA_VERSION,
+        app_version: env!("CARGO_PKG_VERSION").to_string(),
+        exported_at: exportado_en,
+        monedas: datos.monedas.iter().map(|m| m.codigo.clone()).collect(),
+        cifrado: Some(cifrado),
+    };
 
     let mut cursor = Cursor::new(Vec::new());
     {
         let mut zip = ZipWriter::new(&mut cursor);
-        let opciones =
-            SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+        let opciones = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
         zip.start_file(ARCHIVO_MANIFEST, opciones)?;
         zip.write_all(&serde_json::to_vec_pretty(&manifest)?)?;
-        zip.start_file(ARCHIVO_DATOS, opciones)?;
-        zip.write_all(&serde_json::to_vec_pretty(&datos)?)?;
+        zip.start_file(ARCHIVO_DATOS_CIFRADO, opciones)?;
+        zip.write_all(&contenido)?;
         zip.finish()?;
     }
 
@@ -242,28 +355,34 @@ pub async fn exportar(pool: &SqlitePool) -> Result<(Vec<u8>, ResumenBackup), Err
 }
 
 /// Importa un backup de forma transaccional. Si algo falla, no toca la base.
-pub async fn importar(pool: &SqlitePool, bytes: &[u8]) -> Result<ResumenBackup, Error> {
+/// Acepta el formato cifrado actual y, por compatibilidad, el ZIP viejo con
+/// `data.json` en texto plano.
+pub async fn importar(
+    pool: &SqlitePool,
+    bytes: &[u8],
+    clave: Option<&str>,
+) -> Result<ResumenBackup, Error> {
     let mut zip = ZipArchive::new(Cursor::new(bytes))?;
     let manifest: Manifest = leer_json(&mut zip, ARCHIVO_MANIFEST)?;
     if manifest.schema_version != SCHEMA_VERSION {
-        return Err(Error::Version(
-            manifest.schema_version,
-            SCHEMA_VERSION,
-        ));
+        return Err(Error::Version(manifest.schema_version, SCHEMA_VERSION));
     }
-    let datos: DatosBackup = leer_json(&mut zip, ARCHIVO_DATOS)?;
+    let datos: DatosBackup = match &manifest.cifrado {
+        Some(cifrado) => {
+            let clave = clave.ok_or(Error::ClaveRequerida)?;
+            let contenido = leer_bytes(&mut zip, ARCHIVO_DATOS_CIFRADO)?;
+            let plano = descifrar(clave, cifrado, &contenido)?;
+            serde_json::from_slice(&plano)?
+        }
+        None => leer_json(&mut zip, ARCHIVO_DATOS)?,
+    };
 
-    let locales: HashSet<String> =
-        sqlx::query_scalar::<_, String>("SELECT codigo FROM monedas")
-            .fetch_all(pool)
-            .await?
-            .into_iter()
-            .collect();
-    let en_backup: HashSet<&str> = datos
-        .monedas
-        .iter()
-        .map(|m| m.codigo.as_str())
+    let locales: HashSet<String> = sqlx::query_scalar::<_, String>("SELECT codigo FROM monedas")
+        .fetch_all(pool)
+        .await?
+        .into_iter()
         .collect();
+    let en_backup: HashSet<&str> = datos.monedas.iter().map(|m| m.codigo.as_str()).collect();
 
     for codigo in &manifest.monedas {
         if !locales.contains(codigo) && !en_backup.contains(codigo.as_str()) {
@@ -388,17 +507,25 @@ fn es_raiz_sembrada(cuenta: &Cuenta) -> bool {
     )
 }
 
+fn leer_bytes<R: Read + std::io::Seek>(
+    zip: &mut ZipArchive<R>,
+    nombre: &str,
+) -> Result<Vec<u8>, Error> {
+    let mut archivo = zip
+        .by_name(nombre)
+        .map_err(|_| Error::Formato(format!("falta {nombre}")))?;
+    let mut contenido = Vec::new();
+    archivo.read_to_end(&mut contenido)?;
+    Ok(contenido)
+}
+
 fn leer_json<T, R>(zip: &mut ZipArchive<R>, nombre: &str) -> Result<T, Error>
 where
     T: serde::de::DeserializeOwned,
     R: Read + std::io::Seek,
 {
-    let mut archivo = zip
-        .by_name(nombre)
-        .map_err(|_| Error::Formato(format!("falta {nombre}")))?;
-    let mut contenido = String::new();
-    archivo.read_to_string(&mut contenido)?;
-    Ok(serde_json::from_str(&contenido)?)
+    let contenido = leer_bytes(zip, nombre)?;
+    Ok(serde_json::from_slice(&contenido)?)
 }
 
 /// Ordena las cuentas para insertar siempre padres antes que hijos.
@@ -419,9 +546,7 @@ fn ordenar_cuentas(cuentas: &[Cuenta]) -> Result<Vec<&Cuenta>, Error> {
     }
 
     let mut ordenadas: Vec<&Cuenta> = cuentas.iter().collect();
-    ordenadas.sort_by_key(|cuenta| {
-        *profundidades.get(cuenta.id.as_str()).unwrap_or(&0)
-    });
+    ordenadas.sort_by_key(|cuenta| *profundidades.get(cuenta.id.as_str()).unwrap_or(&0));
     Ok(ordenadas)
 }
 
@@ -486,30 +611,28 @@ fn escribir_archivo<R: tauri::Runtime>(
 }
 
 /// Lee bytes usando el plugin fs, con soporte de `content://` en Android.
-fn leer_archivo<R: tauri::Runtime>(
-    app: &AppHandle<R>,
-    ruta: &str,
-) -> Result<Vec<u8>, Error> {
+fn leer_archivo<R: tauri::Runtime>(app: &AppHandle<R>, ruta: &str) -> Result<Vec<u8>, Error> {
     let path = FilePath::from_str(ruta).expect("FilePath::from_str es infalible");
     Ok(app.fs().read(path)?)
 }
 
 async fn obtener_pool(app: &AppHandle) -> Result<SqlitePool, Error> {
-    let instancias = app.state::<DbInstances>();
-    let guard = instancias.0.read().await;
-    match guard.get(DB_URL) {
-        Some(DbPool::Sqlite(pool)) => Ok(pool.clone()),
-        _ => Err(Error::DbNoCargada),
-    }
+    app.state::<std::sync::Arc<BaseDatos>>()
+        .inner()
+        .clone()
+        .pool()
+        .await
+        .map_err(|_| Error::DbNoCargada)
 }
 
 #[tauri::command]
 pub async fn exportar_backup(
     app: AppHandle,
     ruta: String,
+    clave: String,
 ) -> Result<ResumenBackup, Error> {
     let pool = obtener_pool(&app).await?;
-    let (bytes, resumen) = exportar(&pool).await?;
+    let (bytes, resumen) = exportar(&pool, &clave).await?;
     escribir_archivo(&app, &ruta, &bytes)?;
     Ok(resumen)
 }
@@ -518,10 +641,11 @@ pub async fn exportar_backup(
 pub async fn importar_backup(
     app: AppHandle,
     ruta: String,
+    clave: Option<String>,
 ) -> Result<ResumenBackup, Error> {
     let bytes = leer_archivo(&app, &ruta)?;
     let pool = obtener_pool(&app).await?;
-    importar(&pool, &bytes).await
+    importar(&pool, &bytes, clave.as_deref()).await
 }
 
 #[cfg(test)]
@@ -602,11 +726,26 @@ mod tests {
         insertar_cuenta(pool, ALIMENTOS, "gasto", Some(GTO), "Alimentos", 0).await;
 
         let movimientos = [
-            ("e0000001-0000-4000-8000-000000000001", 10000, APERTURA, EFECTIVO),
+            (
+                "e0000001-0000-4000-8000-000000000001",
+                10000,
+                APERTURA,
+                EFECTIVO,
+            ),
             ("e0000002-0000-4000-8000-000000000002", 150000, SUELDO, CAJA),
-            ("e0000003-0000-4000-8000-000000000003", 15000, EFECTIVO, ALIMENTOS),
+            (
+                "e0000003-0000-4000-8000-000000000003",
+                15000,
+                EFECTIVO,
+                ALIMENTOS,
+            ),
             ("e0000004-0000-4000-8000-000000000004", 5000, EFECTIVO, CAJA),
-            ("e0000005-0000-4000-8000-000000000005", 3000, TARJETA, ALIMENTOS),
+            (
+                "e0000005-0000-4000-8000-000000000005",
+                3000,
+                TARJETA,
+                ALIMENTOS,
+            ),
         ];
         for (id, monto, origen, destino) in movimientos {
             sqlx::query(
@@ -640,8 +779,8 @@ mod tests {
         let mut cursor = Cursor::new(Vec::new());
         {
             let mut zip = ZipWriter::new(&mut cursor);
-            let opciones = SimpleFileOptions::default()
-                .compression_method(CompressionMethod::Deflated);
+            let opciones =
+                SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
             zip.start_file(ARCHIVO_MANIFEST, opciones).unwrap();
             zip.write_all(manifest.as_bytes()).unwrap();
             zip.start_file(ARCHIVO_DATOS, opciones).unwrap();
@@ -656,13 +795,15 @@ mod tests {
         let origen = pool_nueva().await;
         sembrar(&origen).await;
 
-        let (bytes, resumen) = exportar(&origen).await.expect("exportar");
+        let (bytes, resumen) = exportar(&origen, "clave-segura").await.expect("exportar");
         assert_eq!(resumen.libros, 1);
         assert_eq!(resumen.cuentas, 11);
         assert_eq!(resumen.asientos, 5);
 
         let destino = pool_nueva().await;
-        let importado = importar(&destino, &bytes).await.expect("importar");
+        let importado = importar(&destino, &bytes, Some("clave-segura"))
+            .await
+            .expect("importar");
         assert_eq!(importado.asientos, 5);
 
         let protegidas: i64 =
@@ -692,7 +833,7 @@ mod tests {
         })
         .to_string();
 
-        let error = importar(&pool, &zip_con(&manifest, &datos))
+        let error = importar(&pool, &zip_con(&manifest, &datos), None)
             .await
             .expect_err("debe rechazar");
         assert!(matches!(error, Error::Version(99, 1)));
@@ -721,7 +862,7 @@ mod tests {
         })
         .to_string();
 
-        let error = importar(&pool, &zip_con(&manifest, &datos))
+        let error = importar(&pool, &zip_con(&manifest, &datos), None)
             .await
             .expect_err("debe rechazar");
         assert!(matches!(error, Error::MonedaFaltante(codigo) if codigo == "XXX"));
@@ -765,13 +906,51 @@ mod tests {
         })
         .to_string();
 
-        assert!(importar(&pool, &zip_con(&manifest, &datos)).await.is_err());
+        assert!(
+            importar(&pool, &zip_con(&manifest, &datos), None)
+                .await
+                .is_err()
+        );
 
         let asientos: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM asientos")
             .fetch_one(&pool)
             .await
             .expect("contar");
         assert_eq!(asientos, 5);
+    }
+
+    #[tokio::test]
+    async fn el_backup_exportado_esta_cifrado_y_exige_la_clave() {
+        let origen = pool_nueva().await;
+        sembrar(&origen).await;
+        let (bytes, _) = exportar(&origen, "clave-segura")
+            .await
+            .expect("exportar cifrado");
+
+        let mut zip = ZipArchive::new(Cursor::new(&bytes)).expect("zip");
+        assert!(
+            zip.by_name(ARCHIVO_DATOS).is_err(),
+            "no debe quedar data.json en texto plano"
+        );
+        assert!(zip.by_name(ARCHIVO_DATOS_CIFRADO).is_ok());
+        let manifest: Manifest = leer_json(&mut zip, ARCHIVO_MANIFEST).expect("manifest");
+        assert!(manifest.cifrado.is_some());
+
+        let destino = pool_nueva().await;
+        assert!(matches!(
+            importar(&destino, &bytes, None).await,
+            Err(Error::ClaveRequerida)
+        ));
+        assert!(matches!(
+            importar(&destino, &bytes, Some("otra-clave")).await,
+            Err(Error::ClaveIncorrecta)
+        ));
+
+        let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM asientos")
+            .fetch_one(&destino)
+            .await
+            .expect("contar");
+        assert_eq!(total, 0, "un fallo no debe tocar la base");
     }
 
     #[test]
@@ -781,10 +960,7 @@ mod tests {
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .expect("mock app");
 
-        let dir = std::env::temp_dir().join(format!(
-            "gastar-fs-test-{}",
-            std::process::id()
-        ));
+        let dir = std::env::temp_dir().join(format!("gastar-fs-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("crear dir");
         let ruta = dir.join("backup.zip");
         let ruta = ruta.to_str().expect("ruta utf-8");

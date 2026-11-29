@@ -2,7 +2,7 @@
 -- Gestor de Gastos Personales — Esquema SQLite (Fase 1, modelo v2)
 -- =============================================================================
 -- Este archivo es la FUENTE DE VERDAD del esquema.
--- La migración en Rust (tauri-plugin-sql) debe reflejar exactamente este DDL.
+-- Las migraciones en Rust (src-tauri/src/db.rs) deben reflejar exactamente este DDL.
 -- Cualquier cambio DESPUÉS de aplicada la Fase 1 = migración nueva.
 --
 -- Modelo: "GnuCash lite sin partida doble real".

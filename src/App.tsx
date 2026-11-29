@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeftRight,
   BookOpen,
@@ -7,12 +7,14 @@ import {
   Info,
   Layers3,
   LayoutDashboard,
+  Lock,
   Moon,
   Sun,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { AboutDialog } from "./components/AboutDialog";
+import { Bloqueo } from "./components/Bloqueo";
 import { AsientosPanel } from "./components/AsientosPanel";
 import { BackupPanel } from "./components/BackupPanel";
 import { CuentasPanel } from "./components/CuentasPanel";
@@ -28,6 +30,7 @@ import {
 } from "./components/ui";
 import { useGastar } from "./hooks/useGastar";
 import { useTheme } from "./hooks/useTheme";
+import { bloquear, estadoBoveda } from "./services/boveda";
 import type {
   Cuenta,
   FlujoLibro,
@@ -363,7 +366,7 @@ function Resumen({
   );
 }
 
-export default function App() {
+function Aplicacion({ onBloquear }: { onBloquear: () => void }) {
   const {
     monedas,
     libros,
@@ -374,6 +377,7 @@ export default function App() {
     cargando,
     error,
     ejecutar,
+    recargar,
     limpiarError,
   } = useGastar();
   const [pestana, setPestana] = useState<Pestana>("resumen");
@@ -434,6 +438,14 @@ export default function App() {
           <div className="mt-auto space-y-2">
             <button
               type="button"
+              onClick={onBloquear}
+              className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-zinc-600 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              <Lock className="h-4 w-4" />
+              Bloquear
+            </button>
+            <button
+              type="button"
               onClick={() => setAboutAbierto(true)}
               className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-zinc-600 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
             >
@@ -456,6 +468,15 @@ export default function App() {
               </p>
             </div>
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className={boton.icono}
+                onClick={onBloquear}
+                aria-label="Bloquear"
+                title="Bloquear"
+              >
+                <Lock className="h-4 w-4" />
+              </button>
               <button
                 type="button"
                 className={boton.icono}
@@ -528,7 +549,7 @@ export default function App() {
                     ejecutar={ejecutar}
                   />
                 )}
-                {pestana === "datos" && <BackupPanel ejecutar={ejecutar} />}
+                {pestana === "datos" && <BackupPanel recargar={recargar} />}
               </div>
             )}
           </main>
@@ -566,4 +587,89 @@ export default function App() {
       />
     </div>
   );
+}
+
+type EstadoAplicacion = "cargando" | "crear" | "bloquear" | "abierta";
+
+function mensaje(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function PantallaEstado({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4 text-sm text-zinc-500 dark:bg-zinc-950 dark:text-zinc-400">
+      {children}
+    </div>
+  );
+}
+
+export default function App() {
+  const [estado, setEstado] = useState<EstadoAplicacion>("cargando");
+  const [errorInicial, setErrorInicial] = useState<string | null>(null);
+
+  useEffect(() => {
+    let activo = true;
+    estadoBoveda()
+      .then((boveda) => {
+        if (!activo) return;
+        setEstado(
+          boveda.existe
+            ? boveda.desbloqueada
+              ? "abierta"
+              : "bloquear"
+            : "crear",
+        );
+      })
+      .catch((error) => {
+        if (!activo) return;
+        setErrorInicial(mensaje(error));
+      });
+    return () => {
+      activo = false;
+    };
+  }, []);
+
+  async function cerrarBoveda(): Promise<void> {
+    try {
+      await bloquear();
+      setEstado("bloquear");
+    } catch (error) {
+      setErrorInicial(mensaje(error));
+    }
+  }
+
+  if (errorInicial) {
+    return (
+      <PantallaEstado>
+        <div className="max-w-md space-y-4 text-center">
+          <p className="font-medium text-red-600 dark:text-red-400">
+            No se pudo abrir la bóveda
+          </p>
+          <p>{errorInicial}</p>
+          <button
+            type="button"
+            className={boton.secundario}
+            onClick={() => window.location.reload()}
+          >
+            Reintentar
+          </button>
+        </div>
+      </PantallaEstado>
+    );
+  }
+
+  if (estado === "cargando") {
+    return <PantallaEstado>Preparando la bóveda…</PantallaEstado>;
+  }
+
+  if (estado === "crear" || estado === "bloquear") {
+    return (
+      <Bloqueo
+        modo={estado === "crear" ? "crear" : "desbloquear"}
+        onDesbloqueado={() => setEstado("abierta")}
+      />
+    );
+  }
+
+  return <Aplicacion onBloquear={() => void cerrarBoveda()} />;
 }

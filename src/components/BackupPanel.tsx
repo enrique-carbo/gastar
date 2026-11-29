@@ -1,47 +1,77 @@
 import { useState } from "react";
-import { AlertTriangle, Download, ShieldCheck, Upload } from "lucide-react";
+import { AlertTriangle, Download, Lock, ShieldCheck, Upload } from "lucide-react";
 import {
   exportarBackup,
   importarBackup,
   type ResumenBackup,
 } from "../services/backup";
+import { DialogoClave } from "./DialogoClave";
 import { boton, tarjeta } from "./ui";
 
 interface Props {
-  ejecutar: (accion: () => Promise<unknown>) => Promise<boolean>;
+  recargar: () => Promise<void>;
 }
 
-export function BackupPanel({ ejecutar }: Props) {
-  const [resumen, setResumen] = useState<ResumenBackup | null>(null);
-  const [mensaje, setMensaje] = useState<string | null>(null);
+type Accion = "exportar" | "importar";
 
-  async function exportar() {
-    const ok = await ejecutar(async () => {
-      const resultado = await exportarBackup();
-      if (resultado) {
-        setResumen(resultado);
-        setMensaje("Backup exportado correctamente.");
-      }
-    });
-    if (!ok) setMensaje(null);
+function mensaje(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export function BackupPanel({ recargar }: Props) {
+  const [resumen, setResumen] = useState<ResumenBackup | null>(null);
+  const [mensajeExito, setMensajeExito] = useState<string | null>(null);
+  const [accion, setAccion] = useState<Accion | null>(null);
+  const [errorDialogo, setErrorDialogo] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+
+  function abrir(nueva: Accion): void {
+    setErrorDialogo(null);
+    setMensajeExito(null);
+    setAccion(nueva);
   }
 
-  async function importar() {
+  function cerrarDialogo(): void {
+    if (ocupado) return;
+    setAccion(null);
+    setErrorDialogo(null);
+  }
+
+  async function confirmarClave(clave: string): Promise<void> {
+    if (!accion) return;
+    setOcupado(true);
+    setErrorDialogo(null);
+    try {
+      if (accion === "exportar") {
+        const resultado = await exportarBackup(clave);
+        if (resultado) {
+          setResumen(resultado);
+          setMensajeExito("Backup cifrado exportado correctamente.");
+        }
+      } else {
+        const resultado = await importarBackup(clave === "" ? null : clave);
+        if (resultado) {
+          setResumen(resultado);
+          setMensajeExito("Backup importado correctamente.");
+          await recargar();
+        }
+      }
+      setAccion(null);
+    } catch (e) {
+      setErrorDialogo(mensaje(e));
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  function importar(): void {
     if (
-      !window.confirm(
+      window.confirm(
         "Importar un backup reemplaza TODOS los datos actuales. ¿Continuar?",
       )
     ) {
-      return;
+      abrir("importar");
     }
-    const ok = await ejecutar(async () => {
-      const resultado = await importarBackup();
-      if (resultado) {
-        setResumen(resultado);
-        setMensaje("Backup importado correctamente.");
-      }
-    });
-    if (!ok) setMensaje(null);
   }
 
   return (
@@ -49,26 +79,36 @@ export function BackupPanel({ ejecutar }: Props) {
       <div>
         <h2 className="text-lg font-semibold">Backup</h2>
         <p className="text-sm text-zinc-500 dark:text-zinc-400">
-          Un ZIP con <code>manifest.json</code> y <code>data.json</code>:
-          monedas, libros, cuentas y asientos.
+          Un ZIP con <code>manifest.json</code> y <code>data.enc</code>:
+          monedas, libros, cuentas y asientos cifrados con una contraseña.
         </p>
       </div>
 
       <div className={`${tarjeta} space-y-4`}>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={boton.primario} onClick={() => void exportar()}>
+          <button
+            type="button"
+            className={boton.primario}
+            onClick={() => abrir("exportar")}
+          >
             <Download className="h-4 w-4" />
             Exportar backup
           </button>
           <button
             type="button"
             className={boton.peligro}
-            onClick={() => void importar()}
+            onClick={importar}
           >
             <Upload className="h-4 w-4" />
             Importar backup
           </button>
         </div>
+
+        <p className="flex items-start gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+          El backup se cifra con la contraseña que elijas. Sin ella no se puede
+          restaurar: guardala en un lugar seguro.
+        </p>
 
         <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -77,11 +117,11 @@ export function BackupPanel({ ejecutar }: Props) {
         </p>
       </div>
 
-      {mensaje && (
+      {mensajeExito && (
         <div className={`${tarjeta} space-y-1`}>
           <p className="flex items-center gap-2 text-sm font-medium">
             <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-            {mensaje}
+            {mensajeExito}
           </p>
           {resumen && (
             <p className="text-sm text-zinc-500 dark:text-zinc-400">
@@ -90,6 +130,26 @@ export function BackupPanel({ ejecutar }: Props) {
             </p>
           )}
         </div>
+      )}
+
+      {accion && (
+        <DialogoClave
+          titulo={
+            accion === "exportar" ? "Cifrar backup" : "Abrir backup cifrado"
+          }
+          descripcion={
+            accion === "exportar"
+              ? "Elegí una contraseña para cifrar el archivo. Podés usar la misma contraseña maestra."
+              : "Ingresá la contraseña con la que se cifró el backup."
+          }
+          textoConfirmar={accion === "exportar" ? "Exportar" : "Importar"}
+          conConfirmacion={accion === "exportar"}
+          vacioPermitido={accion === "importar"}
+          ocupado={ocupado}
+          error={errorDialogo}
+          onCancelar={cerrarDialogo}
+          onAceptar={(clave) => void confirmarClave(clave)}
+        />
       )}
     </section>
   );

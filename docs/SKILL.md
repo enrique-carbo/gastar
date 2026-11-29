@@ -17,9 +17,9 @@ La fuente de verdad del modelo es `docs/gastar.md` (decisiones) y
 3. **TypeScript estricto.** `strict: true`. Prohibido `any`. Preferir `unknown`
    y estrechar tipos.
 4. **SQL parametrizado siempre.** Nunca concatenar strings en queries.
-   Con `tauri-plugin-sql`, SQLite usa placeholders `$1`, `$2`, … (no `?`).
-   La capability `sql:default` es **solo lectura**: para `INSERT`/`UPDATE`/`DELETE`
-   hay que conceder también `sql:allow-execute`.
+   `src/services/db.ts` reenvía a los comandos Rust `db_consultar` y
+   `db_ejecutar`; se usan placeholders `$1`, `$2`, … (no `?`). La app ya no
+   usa `tauri-plugin-sql` ni las capabilities `sql:*`.
 5. **UUID en cliente.** `crypto.randomUUID()` en el frontend al crear entidades.
 6. **Migraciones aditivas.** `src-tauri/migrations/001_esquema_inicial.sql`
    está congelada y es el baseline de las bases existentes. Nunca editar una
@@ -34,6 +34,9 @@ La fuente de verdad del modelo es `docs/gastar.md` (decisiones) y
    (ADR #4); timestamps ISO 8601 con `strftime` (ADR #9). Sin excepciones.
 10. **GnuCash lite, no GnuCash.** Un árbol de cuentas y movimientos de dos
     patas. No hay N líneas, ni debe/haber, ni diario contable.
+11. **Cifrado por defecto.** La base es SQLCipher y los backups AES-256-GCM.
+    La clave derivada nunca se persiste: `boveda.json` solo guarda sal y
+    parámetros del KDF. Prohibido exportar JSON plano o loguear contraseñas.
 
 ## Convenciones de código
 
@@ -84,10 +87,16 @@ La fuente de verdad del modelo es `docs/gastar.md` (decisiones) y
 
 ### Backend (Rust)
 
-- Hoy Rust solo registra el plugin SQL y la migración (`src-tauri/src/lib.rs`).
+- `src-tauri/src/db.rs` abre SQLCipher con la clave derivada, aplica las
+  migraciones con `sqlx::migrate` y expone `db_consultar` / `db_ejecutar`.
+  El estado (`Arc<BaseDatos>`) guarda el pool de **una** conexión; `None`
+  significa que la bóveda está bloqueada.
+- Las migraciones se registran en la constante `MIGRACIONES` de `db.rs` (no en
+  `lib.rs`) y se aplican al crear o desbloquear la bóveda.
+- `src-tauri/src/backup.rs` exporta/importa el ZIP cifrado usando ese pool.
 - No hay comandos de dominio todavía. Si una operación necesita transacción
   (por ejemplo, migrar a N líneas), se implementa como comando Rust usando el
-  pool de `tauri-plugin-sql`; no se simula con varios `execute` sueltos.
+  pool; no se simula con varios `execute` sueltos.
 - Errores con `thiserror`, nunca `unwrap()` en código de producción.
 
 ### SQL
@@ -197,30 +206,51 @@ export function formatCurrency(
 
 1. Crear `src-tauri/migrations/NNN_descripcion.sql` con SQL aditivo. No editar
    migraciones anteriores.
-2. Registrar la migración en `src-tauri/src/lib.rs` con
-   `include_str!("../migrations/NNN_descripcion.sql")`, versión `NNN`.
+2. Registrar la migración en `src-tauri/src/db.rs` (constante `MIGRACIONES`)
+   con `include_str!("../migrations/NNN_descripcion.sql")`, versión `NNN`.
 3. Actualizar `docs/schema.sql` para que refleje el estado final.
 4. Correr `pnpm test:migraciones`: falla si las migraciones y `docs/schema.sql`
    divergen.
 5. Probar contra una base existente (la tuya) y contra una base nueva.
 
+### Bóveda y cifrado
+
+- `boveda.json` guarda `{version, kdf, salt, m_cost, t_cost, p_cost}`. **Nunca**
+  la contraseña ni la clave derivada. La clave solo vive en memoria.
+- Derivación: Argon2id (19 MiB, 2 pasadas, 1 hilo) → 32 bytes. SQLCipher recibe
+  la clave cruda con `PRAGMA key = "x'<64 hex>'"`, aplicada en cada conexión.
+- La bóveda se crea una vez (`crear_boveda`); luego se abre con `desbloquear` y
+  se cierra con `bloquear` (cierra el pool y descarta la clave).
+- Si aparece una `gastar.db` plana al crear la bóveda, se aparta con sufijo
+  `.sin-cifrar-<timestamp>`; no se borra ni se importa sola.
+- Prohibido guardar la clave en `localStorage`, en logs o en variables globales
+  del frontend.
+- El backup se cifra con AES-256-GCM, AAD `gastar-backup-v1`, sal de 16 bytes y
+  nonce de 12 bytes. La contraseña del backup se elige al exportar (mínimo 8
+  caracteres) y se deriva con Argon2id con los parámetros del manifiesto.
+- Exportar siempre cifra: `manifest.json` + `data.enc`. Importar acepta el
+  formato viejo (`data.json` plano) por compatibilidad, pero nunca se vuelve a
+  exportar en texto plano.
+
 ### Backup (Fase 2)
 
-- Lógica en `src-tauri/src/backup.rs`; comandos `exportar_backup` e
-  `importar_backup`. El frontend solo abre el diálogo (`@tauri-apps/plugin-dialog`)
-  e invoca.
+- Lógica en `src-tauri/src/backup.rs`; comandos `exportar_backup` (ruta y clave)
+  e `importar_backup` (ruta y clave opcional). El frontend pide la contraseña
+  con `DialogoClave` y abre el diálogo con `@tauri-apps/plugin-dialog`.
 - ZIP con `manifest.json` (camelCase: `schemaVersion`, `appVersion`, `exportedAt`,
-  `monedas`) y `data.json` (snake_case: `monedas`, `libros`, `cuentas`, `asientos`).
-- Exportar: leer las cuatro tablas y escribir el ZIP.
-- Importar: validar versión y monedas, ordenar cuentas padres-antes-que-hijos,
-  y reemplazar todo en **una transacción**. Si falla, rollback y la base queda
-  intacta.
+  `monedas`, `cifrado`) y `data.enc`. El JSON interno sigue en snake_case:
+  `monedas`, `libros`, `cuentas`, `asientos`.
+- Exportar: leer las cuatro tablas, serializar, cifrar y escribir el ZIP.
+- Importar: validar versión, descifrar, validar monedas, ordenar cuentas
+  padres-antes-que-hijos y reemplazar todo en **una transacción**. Si falla,
+  rollback y la base queda intacta.
 - Las monedas del backup se insertan/actualizan (`ON CONFLICT`), así un backup
   con una moneda personalizada es portable.
 - El archivo se escribe/lee con `tauri-plugin-fs` (`FsExt`), que resuelve
   `content://` de Android (SAF) además de rutas normales. **No usar `std::fs`**
   para archivos elegidos por el usuario.
-- Tests: `cargo test` (`pnpm test:rust`) cubre round-trip, versión incompatible,
+- Tests: `cargo test` (`pnpm test:rust`) cubre el cifrado real de SQLCipher,
+  round-trip del backup cifrado, contraseña incorrecta, versión incompatible,
   moneda faltante, rollback y el helper de archivos con el plugin fs.
 
 ## Tests
@@ -232,8 +262,9 @@ export function formatCurrency(
   `node:sqlite`. Cubre tablas, triggers, vistas e invariantes de saldo.
 - `pnpm test:migraciones` — verifica que aplicar todas las migraciones produzca
   el mismo esquema que `docs/schema.sql`.
-- `pnpm test:rust` — `cargo test`; cubre el backup (round-trip, validaciones y
-  rollback transaccional).
+- `pnpm test:rust` — `cargo test`; cubre el cifrado SQLCipher (clave correcta
+  vs. incorrecta), el backup cifrado (round-trip, contraseña incorrecta,
+  validaciones y rollback transaccional).
 - `pnpm check` — corre los cinco. Usarlo antes de dar una feature por terminada.
 - `pnpm build` es para empaquetar, no para el loop de desarrollo (Vite no
   typechequea mientras corre).
@@ -252,6 +283,8 @@ Si cambia una regla de negocio pura, se testea en `src/utils/`.
 - [ ] Textos visibles preparados para i18n.
 - [ ] Montos guardados como INTEGER positivos y mostrados vía `formatCurrency`.
 - [ ] Timestamps generados con `strftime(...,'%fZ')`.
+- [ ] Ni la base ni los backups quedan con datos legibles; la clave maestra
+      nunca se escribe en disco, `localStorage` ni logs.
 - [ ] Asiento con origen y destino distintos, ambos del libro.
 - [ ] La vista previa del efecto usa el signo natural por tipo.
 - [ ] Cuenta hija con el mismo tipo y libro que su padre.
@@ -278,3 +311,8 @@ Si cambia una regla de negocio pura, se testea en `src/utils/`.
 - ❌ **Presentar el saldo de un pasivo sin invertir el signo.**
 - ❌ **Simular transacciones con varios `execute` sueltos** (el pool no garantiza
   la misma conexión). Si hace falta, comando Rust.
+- ❌ **Exportar backups sin cifrar** (`data.json` plano) o volver al formato
+  viejo en exportaciones nuevas.
+- ❌ **Guardar la contraseña maestra o la clave derivada** en disco,
+  `localStorage`, logs o variables globales del frontend.
+- ❌ **Volver a SQLite plano o `tauri-plugin-sql`** para datos de usuario.
