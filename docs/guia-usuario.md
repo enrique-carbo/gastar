@@ -1,0 +1,258 @@
+# Guía de usuario de GASTAR
+
+GASTAR es un gestor de gastos personales **offline**, **privado** y sin
+servidor. Tus datos viven en tu dispositivo y están cifrados. No hay cuentas de
+usuario, no hay nube y no hay sincronización automática.
+
+Esta guía explica cómo usar la app y, sobre todo, **por qué funciona así**. Si
+venís de una versión anterior, mirá la sección [Actualización](#7-actualización).
+
+## 1. Primer arranque
+
+Al abrir la app por primera vez vas a ver **Crear contraseña maestra**.
+
+- Elegí una contraseña de **al menos 8 caracteres** y repetila para confirmar.
+- Esa contraseña **deriva la clave** que cifra la base de datos con SQLCipher.
+- La contraseña no se guarda en disco: solo se guardan la sal y los parámetros
+  del algoritmo en `boveda.json`.
+
+> **Sin recuperación.** Si olvidás la contraseña maestra no hay forma de
+> volver a entrar. Guardala en un gestor de contraseñas y exportá backups.
+
+En los arranques siguientes la app pide la contraseña (**Desbloquear bóveda**).
+El botón **Bloquear** (barra lateral en escritorio, icono en el header en
+mobile) cierra la base y descarta la clave de la memoria. Sirve cuando vas a
+dejar la app abierta y no querés que quede desbloqueada.
+
+El botón de tema claro/oscuro está al lado de **Bloquear**.
+
+## 2. Tres ideas que conviene entender
+
+### Libro
+
+Un libro es un grupo independiente: tiene su **nombre**, su **moneda** y su
+**árbol de cuentas**. Ejemplos: `Casa`, `Negocio`, `Viaje 2026`.
+
+Cada libro usa una sola moneda; no hay conversión dentro de un libro. Podés
+tener varios libros con monedas distintas, y el Resumen los muestra por
+separado para nunca mezclarlas.
+
+La moneda se elige al crear el libro y **no se puede cambiar** si el libro ya
+tiene asientos.
+
+### Cuenta
+
+Una cuenta es a la vez **dónde está la plata** y **cómo la clasificás**. No hay
+un “Efectivo” como categoría separada de un “Efectivo” como cuenta: es la
+misma cosa.
+
+Los tipos son:
+
+| Tipo | Para qué sirve |
+|---|---|
+| **Activo** | Dinero y bienes: efectivo, caja de ahorros |
+| **Pasivo** | Deudas: tarjeta de crédito, préstamo |
+| **Patrimonio** | Saldo inicial y resultado acumulado |
+| **Ingreso** | Sueldo, alquiler cobrado, ventas |
+| **Gasto** | Alimentos, transporte, servicios |
+
+Al crear un libro se siembran cinco raíces —**Activos, Pasivos, Patrimonio,
+Ingresos y Gastos**— más **Patrimonio → Apertura** para los saldos iniciales.
+
+Esas cinco raíces están **protegidas**: no se pueden archivar ni eliminar, pero
+sí renombrar. El resto de las cuentas se puede archivar, restaurar o eliminar.
+
+### Asiento
+
+Un asiento es un movimiento de **una cuenta origen hacia una cuenta destino**
+con un monto **siempre positivo**. No se escribe un signo ni un tipo: la
+dirección la dan las cuentas.
+
+Ejemplo: `Ingresos / Sueldo → Activos / Caja de Ahorros` significa que entró
+plata y fue a parar a la caja de ahorros.
+
+> El formulario muestra **Efecto sobre el saldo** antes de guardar. Esa vista
+> previa existe para que no tengas que memorizar la convención de signos.
+
+## 3. Las pantallas
+
+GASTAR tiene cinco pestañas: **Resumen, Libros, Cuentas, Asientos y Datos**.
+
+### Resumen
+
+Muestra el **flujo de caja** y los **saldos por cuenta**.
+
+- **Ingresos**, **Gastos** y **Flujo** por libro. Flujo = ingresos − gastos.
+  Las transferencias, los movimientos de pasivo y los saldos iniciales no
+  cuentan como flujo.
+- El árbol de saldos incluye las subcuentas: el total de una raíz suma sus
+  hijos. Tocá una raíz para desplegarla o plegarla.
+- El selector **Libro seleccionado** filtra el resumen. **Todos** muestra todos
+  los libros, pero en tarjetas separadas por moneda.
+
+**Signo natural de los saldos:** en activos y gastos el saldo se muestra directo;
+en pasivos, ingresos y patrimonio se invierte. Un pasivo positivo significa
+deuda; un ingreso positivo significa plata que entró.
+
+### Libros
+
+Desde **Nuevo libro** se crea uno con Nombre, Moneda y Descripción opcional.
+
+Cada libro tiene:
+
+- **Editar**: cambiar nombre y descripción.
+- **Archivar / Restaurar**: lo saca o lo devuelve al selector. No borra datos.
+- **Eliminar**: borrado duro. Borra también sus cuentas y asientos. No se puede
+  deshacer; confirmá antes.
+
+### Cuentas
+
+Elegí el libro y abrí **Nueva cuenta**:
+
+- **Tipo**: Activo, Pasivo, Patrimonio, Ingreso o Gasto.
+- **Cuenta padre (opcional)**: define el lugar en el árbol. `— Raíz —` la crea
+  en el primer nivel.
+- **Nombre**: por ejemplo `Efectivo`, `Caja de Ahorros`, `Alimentos`.
+
+El tipo y el padre son **inmutables**: al editar una cuenta solo se cambia el
+nombre. Para “moverla”, archivala y creá otra.
+
+No podés eliminar una cuenta que tenga movimientos (ni a sus descendientes).
+Archivala en su lugar: así conservás la historia.
+
+### Asientos
+
+El formulario **Nuevo asiento** arranca plegado; tocá la barra para abrirlo.
+Campos:
+
+- **Libro**
+- **Fecha**
+- **Monto** (en la moneda del libro; se escribe con coma o punto decimal)
+- **Descripción** (opcional)
+- **Desde**: cuenta de origen
+- **Hacia**: cuenta de destino
+
+Origen y destino deben ser cuentas **distintas** del **mismo libro**. Después de
+guardar, el formulario se cierra pero el libro seleccionado se mantiene.
+
+Abajo se puede **Filtrar por cuenta** y **Ordenar por** fecha o monto, en ambos
+sentidos. Cada asiento de la lista tiene **Editar** y **Eliminar**.
+
+## 4. Recetas para movimientos comunes
+
+| Situación | Desde | Hacia | Por qué |
+|---|---|---|---|
+| Sueldo cobrado | Ingresos / Sueldo | Activos / Caja de Ahorros | Entró plata y se guardó |
+| Gasto en efectivo | Activos / Efectivo | Gastos / Alimentos | Sal plata y se consumió |
+| Transferencia | Activos / Efectivo | Activos / Caja | Cambió de lugar, no es gasto |
+| Saldo inicial | Patrimonio / Apertura | Activos / Efectivo | Abrís con un saldo, no es ingreso |
+| Compra con tarjeta | Pasivos / Tarjeta | Gastos / Alimentos | Generaste deuda, no gastaste plata propia |
+| Pago de la tarjeta | Activos / Caja | Pasivos / Tarjeta | Cancelaste la deuda |
+| Devolución de un gasto | Gastos / Alimentos | Activos / Efectivo | Revertés parcialmente un gasto |
+
+La idea clave: **el origen pierde y el destino gana**, pero el signo que ves en
+el resumen depende del tipo de cuenta. Por eso una transferencia entre dos
+activos no cambia tu patrimonio total, y por eso pagar la tarjeta reduce el
+pasivo en vez de registrar otro gasto.
+
+## 5. Rutina recomendada
+
+1. Creá un libro con su moneda.
+2. En **Cuentas**, armá el árbol mínimo: por ejemplo `Activos / Efectivo`,
+   `Activos / Caja de Ahorros`, `Ingresos / Sueldo`, `Gastos / Alimentos`,
+   `Pasivos / Tarjeta`.
+3. Si ya tenés plata, registrá el saldo inicial desde `Patrimonio / Apertura`.
+4. Registrá cada movimiento en **Asientos** con la receta que corresponda.
+5. Revisá **Resumen** para ver flujo y saldos.
+6. Exportá un backup cifrado (sección siguiente).
+
+## 6. Seguridad y backups
+
+### Cambiar la contraseña maestra
+
+En **Datos → Seguridad** se pide la contraseña actual, la nueva y su
+confirmación. Al terminar la app queda desbloqueada con la clave nueva.
+
+Técnicamente la base se **re-exporta** a un archivo nuevo y se verifica antes de
+activarlo: si algo falla, sigue vigente la base anterior. Nunca se re-cifra la
+base “en vivo”.
+
+> Cambiar la contraseña maestra **no cambia la contraseña de los backups** ya
+> exportados. Cada backup conserva la clave que se eligió al exportarlo.
+
+### Exportar
+
+**Datos → Backup → Exportar backup**. Elegí una contraseña para el archivo
+(podés usar la maestra o otra distinta) y confirmala. El ZIP contiene
+`manifest.json` y `data.enc`, con libros, cuentas, asientos y monedas cifrados
+con AES-256-GCM.
+
+Guardá ese ZIP **fuera del dispositivo** y guardá su contraseña en otro lugar.
+
+### Importar
+
+**Importar backup** reemplaza **todos** los datos actuales. Es una operación
+transaccional: si algo falla, la base queda intacta.
+
+Se pide la contraseña del backup. Si es un backup antiguo sin cifrar (de 0.1.x),
+dejá el campo vacío.
+
+> Recomendación: hacé backups periódicos y probá restaurar uno de vez en cuando.
+> Sin sincronización, el backup es la única red de seguridad.
+
+## 7. Actualización
+
+### Desde 0.2.x
+
+Instalás encima y abrís con tu contraseña actual. El formato de la base no
+cambió; no hay nada que migrar.
+
+### Desde 0.1.x
+
+1. Abrí la versión 0.1.1 y exportá un backup.
+2. Instalá esta versión y creá la contraseña maestra.
+3. Importá el ZIP anterior desde **Datos → Backup**, dejando la contraseña
+   vacía si el backup era sin cifrar.
+
+Si al crear la bóveda aparece una `gastar.db` vieja sin cifrar, GASTAR **no la
+borra**: la aparta como `gastar.db.sin-cifrar-<timestamp>`. No se importa sola.
+
+## 8. Preguntas frecuentes
+
+**¿Por qué el monto no lleva signo?**  
+Porque las cuentas ya indican la dirección. Un monto negativo sería ambiguo.
+
+**¿Por qué un pasivo “positivo” es una deuda?**  
+Se muestra en su signo natural. Lo importante es que el saldo crezca cuando
+contraés deuda y baje cuando la pagás.
+
+**¿Puedo borrar la cuenta Activos?**  
+No: es una raíz sembrada y está protegida. Podés renombrarla. Para el resto de
+las cuentas, usá Archivar.
+
+**¿Puedo cambiar la moneda de un libro?**  
+Solo si todavía no tiene asientos. Si querés otra moneda, creá otro libro.
+
+**¿Olvidé la contraseña maestra.**  
+No hay recuperación. Necesitás un backup cifrado y su contraseña.
+
+**¿La app sincroniza entre dispositivos?**  
+No. Cada dispositivo tiene su propia base. Pasá datos solo con backups.
+
+**¿Dónde están los archivos?**  
+En el directorio de configuración de la app. En Linux,
+`~/.config/ar.com.gastar/`: `gastar.db` (o `gastar.db.rekey`) y `boveda.json`.
+No los edites a mano.
+
+**¿Android?**  
+El APK que publica la CI es debug. Antes de actualizar, exportá un backup: una
+cambio de firma puede obligar a desinstalar.
+
+## 9. Límites conocidos
+
+- Sin partida doble real: N líneas, debe/haber y diario contable quedan fuera.
+- Sin conversión automática de moneda dentro de un libro.
+- Sin presupuestos ni reportes contables formales.
+- Sin sync ni recuperación de contraseña.
+- Sin auto-bloqueo por inactividad: bloqueá manualmente.
+- Instaladores de Windows y Linux sin firma digital.

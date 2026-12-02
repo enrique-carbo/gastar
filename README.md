@@ -6,6 +6,7 @@ El diseño y las decisiones viven en `docs/`:
 - `docs/gastar.md` — visión, modelo de dominio, ADR y roadmap.
 - `docs/schema.sql` — fuente de verdad del esquema SQLite.
 - `docs/SKILL.md` — convenciones de código.
+- `docs/guia-usuario.md` — guía didáctica para usar la app.
 
 ## Estado: Fase 1 (core) + Fase 2 (backup cifrado) — modelo v2
 
