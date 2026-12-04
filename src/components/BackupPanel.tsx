@@ -1,15 +1,26 @@
 import { useState } from "react";
-import { AlertTriangle, Download, Lock, ShieldCheck, Upload } from "lucide-react";
+import {
+  AlertTriangle,
+  Clock,
+  Download,
+  Lock,
+  ShieldCheck,
+  Upload,
+} from "lucide-react";
 import {
   exportarBackup,
   importarBackup,
+  leerUltimoBackup,
+  registrarBackup,
   type ResumenBackup,
 } from "../services/backup";
+import { diasDesde, necesitaRecordatorio } from "../utils/backup";
 import { DialogoClave } from "./DialogoClave";
 import { boton, tarjeta } from "./ui";
 
 interface Props {
   recargar: () => Promise<void>;
+  tieneDatos: boolean;
 }
 
 type Accion = "exportar" | "importar";
@@ -18,8 +29,11 @@ function mensaje(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function BackupPanel({ recargar }: Props) {
+export function BackupPanel({ recargar, tieneDatos }: Props) {
   const [resumen, setResumen] = useState<ResumenBackup | null>(null);
+  const [ultimoBackup, setUltimoBackup] = useState<string | null>(() =>
+    leerUltimoBackup(),
+  );
   const [mensajeExito, setMensajeExito] = useState<string | null>(null);
   const [accion, setAccion] = useState<Accion | null>(null);
   const [errorDialogo, setErrorDialogo] = useState<string | null>(null);
@@ -45,6 +59,8 @@ export function BackupPanel({ recargar }: Props) {
       if (accion === "exportar") {
         const resultado = await exportarBackup(clave);
         if (resultado) {
+          registrarBackup();
+          setUltimoBackup(leerUltimoBackup());
           setResumen(resultado);
           setMensajeExito("Backup cifrado exportado correctamente.");
         }
@@ -73,6 +89,9 @@ export function BackupPanel({ recargar }: Props) {
       abrir("importar");
     }
   }
+
+  const dias = diasDesde(ultimoBackup);
+  const avisar = tieneDatos && necesitaRecordatorio(dias);
 
   return (
     <section className="space-y-6">
@@ -115,6 +134,34 @@ export function BackupPanel({ recargar }: Props) {
           Importar reemplaza todos los datos actuales. No se puede deshacer.
           Exportá primero si tenés cambios sin respaldar.
         </p>
+      </div>
+
+      <div className={`${tarjeta} space-y-2`}>
+        <p className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
+          <Clock className="h-4 w-4 shrink-0 text-zinc-400" />
+          {ultimoBackup ? (
+            <span>
+              Último backup: {new Date(ultimoBackup).toLocaleDateString()} ·{" "}
+              {dias === 0
+                ? "hoy"
+                : dias === 1
+                  ? "ayer"
+                  : dias !== null && dias > 0
+                    ? `hace ${dias} días`
+                    : "en el futuro"}
+            </span>
+          ) : (
+            <span>Todavía no exportaste un backup.</span>
+          )}
+        </p>
+        {avisar && (
+          <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            {dias === null
+              ? "Exportá un backup cifrado: sin él no podés recuperar los datos si se pierde el dispositivo."
+              : `Pasaron ${dias} días desde el último backup. Exportá uno nuevo y guardalo fuera del dispositivo.`}
+          </p>
+        )}
       </div>
 
       {mensajeExito && (

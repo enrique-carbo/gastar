@@ -205,6 +205,10 @@ con AES-256-GCM.
 
 Guardá ese ZIP **fuera del dispositivo** y guardá su contraseña en otro lugar.
 
+La pestaña muestra la fecha del **último backup** y avisa si nunca exportaste
+o si pasaron **30 días**. El recordatorio se guarda solo en este dispositivo:
+no sube datos ni consulta ningún servidor.
+
 ### Importar
 
 **Importar backup** reemplaza **todos** los datos actuales. Es una operación

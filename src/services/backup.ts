@@ -9,6 +9,17 @@ export interface ResumenBackup {
 }
 
 const FILTRO = [{ name: "Backup GASTAR", extensions: ["zip"] }];
+const CLAVE_ULTIMO_BACKUP = "gastar.ultimoBackup";
+
+/** Fecha ISO del último backup exportado en este dispositivo. */
+export function leerUltimoBackup(): string | null {
+  return localStorage.getItem(CLAVE_ULTIMO_BACKUP);
+}
+
+/** Se llama solo después de que el diálogo de guardar terminó con éxito. */
+export function registrarBackup(fecha: Date = new Date()): void {
+  localStorage.setItem(CLAVE_ULTIMO_BACKUP, fecha.toISOString());
+}
 
 /** Abre el diálogo de guardar y escribe el ZIP cifrado. Devuelve null si se cancela. */
 export async function exportarBackup(

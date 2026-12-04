@@ -571,7 +571,10 @@ function Aplicacion({ onBloquear }: { onBloquear: () => void }) {
                 {pestana === "datos" && (
                   <div className="space-y-10">
                     <SeguridadPanel />
-                    <BackupPanel recargar={recargar} />
+                    <BackupPanel
+                      recargar={recargar}
+                      tieneDatos={libros.length > 0 || asientos.length > 0}
+                    />
                   </div>
                 )}
               </div>
