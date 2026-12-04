@@ -163,8 +163,9 @@ jobs:
           base64 -d <<< "${{ secrets.ANDROID_KEY_BASE64 }}" > "$RUNNER_TEMP/keystore.p12"
           echo "storeFile=$RUNNER_TEMP/keystore.p12" >> keystore.properties
 
+      # `android build` compila en release por defecto; solo existe --debug.
       - name: Construir APK release
-        run: pnpm tauri android build --release --apk --target aarch64
+        run: pnpm tauri android build --apk --target aarch64
 
       - uses: actions/upload-artifact@v6
         with:
