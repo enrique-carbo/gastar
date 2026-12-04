@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Asiento, TipoCuenta } from "../types/dominio";
-import { flujoMensual, mesFin, mesDe, ultimosMeses } from "./estadisticas";
+import {
+  etiquetaMes,
+  flujoMensual,
+  mesFin,
+  mesDe,
+  ultimosMeses,
+} from "./estadisticas";
 
 const LIBRO = "11111111-1111-4111-8111-111111111111";
 const OTRO = "22222222-2222-4222-8222-222222222222";
@@ -40,6 +46,11 @@ describe("mesDe / ultimosMeses", () => {
       "2026-01",
       "2026-02",
     ]);
+  });
+
+  it("etiqueta el mes en UTC, sin correrlo al anterior", () => {
+    expect(etiquetaMes("2026-12", "es-AR")).toBe("dic 2026");
+    expect(etiquetaMes("2026-01", "es-AR")).toBe("ene 2026");
   });
 });
 

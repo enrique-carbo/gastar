@@ -5,6 +5,19 @@ export function mesDe(fecha: string): string {
   return fecha.slice(0, 7);
 }
 
+/**
+ * Etiqueta legible del mes. Se formatea en UTC a propósito: en zonas al oeste
+ * de UTC, `AAAA-MM-01T00:00:00Z` cae en el día anterior y el mes salía mal.
+ */
+export function etiquetaMes(mes: string, locale?: string): string {
+  const fecha = new Date(`${mes}-01T00:00:00Z`);
+  return new Intl.DateTimeFormat(locale, {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(fecha);
+}
+
 /** Últimos `cantidad` meses, terminando en `fin` (AAAA-MM), en orden. */
 export function ultimosMeses(fin: string, cantidad: number): string[] {
   const anio = Number(fin.slice(0, 4));

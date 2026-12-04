@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { BarChart3 } from "lucide-react";
 import type { Asiento, Libro, Moneda } from "../types/dominio";
-import { flujoMensual, mesFin } from "../utils/estadisticas";
+import { etiquetaMes, flujoMensual, mesFin } from "../utils/estadisticas";
 import { formatCurrency } from "../utils/formatCurrency";
 import { etiquetaCampo, input, tarjeta } from "./ui";
 
@@ -11,14 +11,6 @@ interface Props {
   monedas: Moneda[];
   libroId: string;
   onCambiarLibro: (id: string) => void;
-}
-
-function etiquetaMes(mes: string): string {
-  const fecha = new Date(`${mes}-01T00:00:00Z`);
-  return new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    year: "numeric",
-  }).format(fecha);
 }
 
 function Barra({
