@@ -76,7 +76,8 @@ plata y fue a parar a la caja de ahorros.
 
 ## 3. Las pantallas
 
-GASTAR tiene cinco pestañas: **Resumen, Libros, Cuentas, Asientos y Datos**.
+GASTAR tiene seis pestañas: **Resumen, Estadísticas, Libros, Cuentas, Asientos
+y Datos**.
 
 ### Resumen
 
@@ -93,6 +94,17 @@ Muestra el **flujo de caja** y los **saldos por cuenta**.
 **Signo natural de los saldos:** en activos y gastos el saldo se muestra directo;
 en pasivos, ingresos y patrimonio se invierte. Un pasivo positivo significa
 deuda; un ingreso positivo significa plata que entró.
+
+### Estadísticas
+
+Muestra el **flujo mensual** con barras: ingresos en verde y gastos en rojo. El
+número de cada mes es el flujo neto (ingresos − gastos). Las devoluciones
+descuentan del total correspondiente; las transferencias y los saldos iniciales
+no aparecen.
+
+Podés elegir un rango de **6 o 12 meses**. Con **Todos** se muestra un bloque
+por libro, cada uno con su moneda: la app **nunca suma libros de monedas
+distintas**.
 
 ### Libros
 

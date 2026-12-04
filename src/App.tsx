@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeftRight,
+  BarChart3,
   BookOpen,
   ChevronDown,
   Database,
@@ -18,6 +19,7 @@ import { Bloqueo } from "./components/Bloqueo";
 import { AsientosPanel } from "./components/AsientosPanel";
 import { BackupPanel } from "./components/BackupPanel";
 import { CuentasPanel } from "./components/CuentasPanel";
+import { EstadisticasPanel } from "./components/EstadisticasPanel";
 import { LibrosPanel } from "./components/LibrosPanel";
 import { SeguridadPanel } from "./components/SeguridadPanel";
 import {
@@ -42,7 +44,13 @@ import type {
 import { TIPOS_CUENTA } from "./types/dominio";
 import { formatCurrency } from "./utils/formatCurrency";
 
-type Pestana = "resumen" | "libros" | "cuentas" | "asientos" | "datos";
+type Pestana =
+  | "resumen"
+  | "estadisticas"
+  | "libros"
+  | "cuentas"
+  | "asientos"
+  | "datos";
 
 interface PestanaInfo {
   id: Pestana;
@@ -52,6 +60,7 @@ interface PestanaInfo {
 
 const PESTANAS: PestanaInfo[] = [
   { id: "resumen", texto: "Resumen", icono: LayoutDashboard },
+  { id: "estadisticas", texto: "Estadísticas", icono: BarChart3 },
   { id: "libros", texto: "Libros", icono: BookOpen },
   { id: "cuentas", texto: "Cuentas", icono: Wallet },
   { id: "asientos", texto: "Asientos", icono: ArrowLeftRight },
@@ -523,6 +532,15 @@ function Aplicacion({ onBloquear }: { onBloquear: () => void }) {
               onCambiarLibro={setLibroSeleccionado}
             />
                 )}
+                {pestana === "estadisticas" && (
+                  <EstadisticasPanel
+                    asientos={asientos}
+                    libros={libros}
+                    monedas={monedas}
+                    libroId={libroSeleccionado}
+                    onCambiarLibro={setLibroSeleccionado}
+                  />
+                )}
                 {pestana === "libros" && (
                   <LibrosPanel
                     libros={libros}
@@ -563,7 +581,7 @@ function Aplicacion({ onBloquear }: { onBloquear: () => void }) {
       </div>
 
       <nav
-        className="barra-inferior fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-zinc-200 bg-white/95 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95 md:hidden"
+        className="barra-inferior fixed inset-x-0 bottom-0 z-20 grid grid-cols-6 border-t border-zinc-200 bg-white/95 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95 md:hidden"
         aria-label="Secciones"
       >
         {PESTANAS.map(({ id, texto, icono: Icono }) => {

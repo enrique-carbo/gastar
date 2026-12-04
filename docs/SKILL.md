@@ -123,6 +123,10 @@ La fuente de verdad del modelo es `docs/gastar.md` (decisiones) y
   recrear esa duplicación.
 - **Reportes:** toda vista que sume montos agrupa por libro (y moneda). Los saldos
   se muestran en su signo natural por tipo (ADR #3).
+- **Estadísticas mensuales:** se calculan en `src/utils/estadisticas.ts` con
+  funciones puras y se testean en Vitest. La fórmula debe coincidir con la
+  vista SQL `v_flujo_mensual` (migración 003). Los gráficos son SVG/CSS propios,
+  sin librerías de charts.
 
 ## Patrones obligatorios
 
