@@ -117,6 +117,10 @@ Elegí el libro y abrí **Nueva cuenta**:
 El tipo y el padre son **inmutables**: al editar una cuenta solo se cambia el
 nombre. Para “moverla”, archivala y creá otra.
 
+Las raíces se pueden **plegar con el chevron**: eso oculta sus descendientes
+sin archivarlos ni borrarlos. Al editar una cuenta o crear una hija, la raíz se
+despliega sola para que veas el cambio.
+
 No podés eliminar una cuenta que tenga movimientos (ni a sus descendientes).
 Archivala en su lugar: así conservás la historia.
 

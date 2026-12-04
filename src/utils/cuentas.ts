@@ -27,6 +27,11 @@ export function etiquetaCuenta(
     .join(" / ");
 }
 
+/** Primera cuenta de la ruta: la raíz del árbol al que pertenece. */
+export function raizCuenta(cuenta: Cuenta, porId: Map<string, Cuenta>): Cuenta {
+  return rutaCuenta(cuenta, porId)[0];
+}
+
 /**
  * Efecto de un asiento sobre el saldo natural de una cuenta.
  * activo/gasto: origen resta, destino suma.

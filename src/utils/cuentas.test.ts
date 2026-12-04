@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Cuenta, TipoCuenta } from "../types/dominio";
-import { efectoEnSaldo, etiquetaCuenta, rutaCuenta } from "./cuentas";
+import { efectoEnSaldo, etiquetaCuenta, raizCuenta, rutaCuenta } from "./cuentas";
 
 function cuenta(
   id: string,
@@ -46,6 +46,41 @@ describe("rutaCuenta / etiquetaCuenta", () => {
       "00000000-0000-4000-8000-000000000000",
     );
     expect(etiquetaCuenta(huerfano, porId)).toBe("Huérfano");
+  });
+});
+
+describe("raizCuenta", () => {
+  const activos = cuenta("a0000001-0000-4000-8000-000000000001", "Activos", "activo");
+  const efectivo = cuenta(
+    "a0000002-0000-4000-8000-000000000002",
+    "Efectivo",
+    "activo",
+    activos.id,
+  );
+  const caja = cuenta(
+    "a0000003-0000-4000-8000-000000000003",
+    "Caja",
+    "activo",
+    efectivo.id,
+  );
+  const porId = new Map([activos, efectivo, caja].map((c) => [c.id, c]));
+
+  it("devuelve la propia cuenta si es raíz", () => {
+    expect(raizCuenta(activos, porId).id).toBe(activos.id);
+  });
+
+  it("sube hasta la raíz aunque haya varios niveles", () => {
+    expect(raizCuenta(caja, porId).id).toBe(activos.id);
+  });
+
+  it("si el padre no existe, se devuelve a sí misma", () => {
+    const huerfano = cuenta(
+      "a0000004-0000-4000-8000-000000000004",
+      "Huérfano",
+      "activo",
+      "00000000-0000-4000-8000-000000000000",
+    );
+    expect(raizCuenta(huerfano, porId).id).toBe(huerfano.id);
   });
 });
 

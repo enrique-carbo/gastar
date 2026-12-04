@@ -18,7 +18,7 @@ import {
 } from "../services/db";
 import type { Cuenta, Libro, TipoCuenta } from "../types/dominio";
 import { ETIQUETAS_TIPO, TIPOS_CUENTA } from "../types/dominio";
-import { etiquetaCuenta, rutaCuenta } from "../utils/cuentas";
+import { etiquetaCuenta, raizCuenta, rutaCuenta } from "../utils/cuentas";
 import {
   boton,
   colorRaiz,
@@ -52,15 +52,41 @@ export function CuentasPanel({
   const [tipo, setTipo] = useState<TipoCuenta>("activo");
   const [parentId, setParentId] = useState("");
   const [nombre, setNombre] = useState("");
+  // Preferencia de vista: raíces plegadas. No se guarda en la base.
+  const [plegadas, setPlegadas] = useState<Set<string>>(() => new Set());
 
   const porId = new Map(cuentas.map((c) => [c.id, c]));
   const ruta = (cuenta: Cuenta) => rutaCuenta(cuenta, porId);
   const etiquetaRuta = (cuenta: Cuenta) => etiquetaCuenta(cuenta, porId);
 
+  function alternarRaiz(id: string): void {
+    setPlegadas((anterior) => {
+      const siguiente = new Set(anterior);
+      if (siguiente.has(id)) siguiente.delete(id);
+      else siguiente.add(id);
+      return siguiente;
+    });
+  }
+
+  function expandirDe(cuenta: Cuenta): void {
+    const id = raizCuenta(cuenta, porId).id;
+    setPlegadas((anterior) => {
+      if (!anterior.has(id)) return anterior;
+      const siguiente = new Set(anterior);
+      siguiente.delete(id);
+      return siguiente;
+    });
+  }
+
   const visibles = cuentas
     .filter((c) => !libroId || c.libro_id === libroId)
     .slice()
     .sort((a, b) => etiquetaRuta(a).localeCompare(etiquetaRuta(b)));
+
+  const visiblesExpandidas = visibles.filter((cuenta) => {
+    const raiz = raizCuenta(cuenta, porId);
+    return cuenta.id === raiz.id || !plegadas.has(raiz.id);
+  });
 
   const padres = cuentas
     .filter(
@@ -82,6 +108,7 @@ export function CuentasPanel({
   }
 
   function empezarEditar(cuenta: Cuenta) {
+    expandirDe(cuenta);
     setFormularioAbierto(true);
     setEditando(cuenta.id);
     onCambiarLibro(cuenta.libro_id);
@@ -103,7 +130,13 @@ export function CuentasPanel({
             nombre,
           }),
         );
-    if (ok) limpiar();
+    if (ok) {
+      // Si la raíz estaba plegada, se despliega para que se vea el cambio.
+      const objetivo = editando ?? parentId;
+      const cuenta = objetivo ? porId.get(objetivo) : undefined;
+      if (cuenta) expandirDe(cuenta);
+      limpiar();
+    }
   }
 
   return (
@@ -230,15 +263,25 @@ export function CuentasPanel({
           Cuentas ({visibles.filter((c) => !c.archived).length})
         </h2>
         <p className="text-sm text-zinc-500 dark:text-zinc-400">
-          Las raíces sembradas aparecen resaltadas. No se pueden eliminar ni
+          Tocá el chevron de una raíz para plegar o desplegar sus cuentas. Las
+          raíces sembradas aparecen resaltadas y no se pueden eliminar ni
           archivar.
         </p>
       </div>
 
       <ul className="space-y-2">
-        {visibles.map((cuenta) => {
+        {visiblesExpandidas.map((cuenta) => {
           const nivel = ruta(cuenta).length - 1;
           const esRaiz = cuenta.protegida === 1;
+          const esNodoRaiz = cuenta.parent_id === null;
+          const plegada = esNodoRaiz && plegadas.has(cuenta.id);
+          const descendientes = esNodoRaiz
+            ? visibles.filter(
+                (c) =>
+                  c.id !== cuenta.id &&
+                  raizCuenta(c, porId).id === cuenta.id,
+              ).length
+            : 0;
           const color = colorRaiz[cuenta.tipo];
           return (
             <li
@@ -249,6 +292,20 @@ export function CuentasPanel({
               style={{ marginLeft: `${nivel * 12}px` }}
             >
               <div className="flex flex-wrap items-center gap-2">
+                {esNodoRaiz && (
+                  <button
+                    type="button"
+                    onClick={() => alternarRaiz(cuenta.id)}
+                    aria-expanded={!plegada}
+                    aria-label={`${plegada ? "Desplegar" : "Plegar"} ${cuenta.nombre}`}
+                    title={plegada ? "Desplegar" : "Plegar"}
+                    className="rounded p-0.5 text-zinc-400 transition hover:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-400/30 dark:hover:bg-zinc-800"
+                  >
+                    <ChevronDown
+                      className={`h-4 w-4 transition-transform ${plegada ? "-rotate-90" : ""}`}
+                    />
+                  </button>
+                )}
                 {esRaiz ? (
                   <Layers3 className={`h-4 w-4 ${color.icono}`} />
                 ) : (
@@ -278,6 +335,11 @@ export function CuentasPanel({
                 {cuenta.archived && (
                   <span className={`${etiqueta} ${etiquetaNeutra}`}>
                     Archivada
+                  </span>
+                )}
+                {plegada && descendientes > 0 && (
+                  <span className="text-xs text-zinc-400">
+                    +{descendientes} ocultas
                   </span>
                 )}
               </div>
