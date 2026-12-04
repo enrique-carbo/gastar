@@ -83,7 +83,7 @@ jobs:
             src-tauri/target/release/bundle/msi/*.msi
 
   android:
-    name: Android (APK debug, aarch64)
+    name: Android (APK release, aarch64)
     runs-on: ubuntu-latest
     env:
       NDK_VERSION: "27.0.12077973"
@@ -141,11 +141,6 @@ jobs:
           echo "RANLIB_aarch64-linux-android=$NDK_BIN/llvm-ranlib" >> "$GITHUB_ENV"
           echo "AR_aarch64-linux-android=$NDK_BIN/llvm-ar" >> "$GITHUB_ENV"
 
-      - name: Instalar ImageMagick
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y imagemagick
-
       - run: pnpm install --frozen-lockfile
 
       - name: Inicializar proyecto Android
@@ -159,8 +154,17 @@ jobs:
       - name: Generar iconos de la app
         run: pnpm icons
 
-      - name: Construir APK debug
-        run: pnpm tauri android build --debug --apk --target aarch64
+      - name: Configurar firma Android
+        run: |
+          python3 scripts/configurar-firma-android.py
+          cd src-tauri/gen/android
+          echo "keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}" > keystore.properties
+          echo "password=${{ secrets.ANDROID_KEY_PASSWORD }}" >> keystore.properties
+          base64 -d <<< "${{ secrets.ANDROID_KEY_BASE64 }}" > "$RUNNER_TEMP/keystore.p12"
+          echo "storeFile=$RUNNER_TEMP/keystore.p12" >> keystore.properties
+
+      - name: Construir APK release
+        run: pnpm tauri android build --release --apk --target aarch64
 
       - uses: actions/upload-artifact@v6
         with:

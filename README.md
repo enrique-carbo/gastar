@@ -99,9 +99,17 @@ icono por defecto de Tauri.
   `src-tauri/target/release/bundle/` (deb, rpm, AppImage según el entorno).
 - **Windows:** GitHub Actions (`build.yml`, job `windows`) genera NSIS y MSI y
   los sube como artifact.
-- **Android:** GitHub Actions (`build.yml`, job `android`) genera un APK debug
-  para `aarch64`. Para compilar Android en local hacen falta JDK 17, Android
-  SDK/NDK, `ANDROID_HOME`/`NDK_HOME` y los targets de Rust; ver la
+- **Android:** GitHub Actions (`build.yml`, job `android`) genera un APK
+  **firmado** para `aarch64` (`app-universal-release.apk`). La firma usa un
+  keystore PKCS#12 cuyo base64 y contraseña viven en los secrets
+  `ANDROID_KEY_BASE64`, `ANDROID_KEY_PASSWORD` y `ANDROID_KEY_ALIAS`. Como
+  Tauri genera `gen/android` en la CI, el script
+  `scripts/configurar-firma-android.py` inyecta la configuración de firma
+  después de `tauri android init`. **Si se pierde el keystore no se pueden
+  publicar actualizaciones con el mismo `applicationId`**: guardalo en un
+  gestor de contraseñas y con una copia offline. Los secretos nunca se
+  commitean. Para compilar en local hacen falta JDK 17, Android SDK/NDK,
+  `ANDROID_HOME`/`NDK_HOME` y los targets de Rust; ver la
   [guía de prerequisites](https://v2.tauri.app/start/prerequisites/#android).
 
 SQLCipher se compila con OpenSSL vendorizado

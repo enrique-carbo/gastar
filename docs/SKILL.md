@@ -52,6 +52,10 @@ La fuente de verdad del modelo es `docs/gastar.md` (decisiones) y
   al tema; los iconos del SO se generan desde `logo-n2` con `pnpm icons`.
   En Android debe correr **después** de `pnpm tauri android init`, porque
   Tauri escribe en `gen/android/.../res` solo si el proyecto ya existe.
+- Firma Android: el job compila con `--release` y usa un keystore PKCS#12 de
+  los secrets `ANDROID_KEY_*`. `scripts/configurar-firma-android.py` parchea
+  el `build.gradle.kts` generado por Tauri (no está versionado). Nunca
+  commitear el keystore ni `keystore.properties`.
 - Hooks custom en `src/hooks/`, prefijo `use`.
 - Servicios (acceso a DB, backup) en `src/services/`.
 - Tipos de dominio en `src/types/`.
