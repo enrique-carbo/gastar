@@ -30,9 +30,15 @@ export function ultimosMeses(fin: string, cantidad: number): string[] {
   return resultado;
 }
 
+/** Mes local del dispositivo (no UTC: el usuario piensa en su calendario). */
+export function mesActual(): string {
+  const hoy = new Date();
+  return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}`;
+}
+
 /** Mes de corte: el mes actual, o el último mes con datos si es posterior. */
 export function mesFin(asientos: Asiento[]): string {
-  const actual = new Date().toISOString().slice(0, 7);
+  const actual = mesActual();
   return asientos.reduce(
     (fin, asiento) => {
       const mes = mesDe(asiento.fecha);

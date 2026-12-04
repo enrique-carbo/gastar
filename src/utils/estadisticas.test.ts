@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Asiento, TipoCuenta } from "../types/dominio";
 import {
   etiquetaMes,
   flujoMensual,
+  mesActual,
   mesFin,
   mesDe,
   ultimosMeses,
@@ -54,9 +55,25 @@ describe("mesDe / ultimosMeses", () => {
   });
 });
 
-describe("mesFin", () => {
+describe("mesActual / mesFin", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.useRealTimers();
+  });
+
+  it("usa el mes local, no el UTC, en zonas al oeste y al este", () => {
+    vi.useFakeTimers();
+    vi.stubEnv("TZ", "America/Mexico_City");
+    vi.setSystemTime(new Date("2027-01-01T02:00:00Z"));
+    expect(mesActual()).toBe("2026-12");
+
+    vi.stubEnv("TZ", "Europe/Madrid");
+    vi.setSystemTime(new Date("2026-12-31T23:30:00Z"));
+    expect(mesActual()).toBe("2027-01");
+  });
+
   it("usa el mes actual si no hay datos", () => {
-    expect(mesFin([])).toBe(new Date().toISOString().slice(0, 7));
+    expect(mesFin([])).toBe(mesActual());
   });
 
   it("usa el último mes con datos si es posterior al actual", () => {
