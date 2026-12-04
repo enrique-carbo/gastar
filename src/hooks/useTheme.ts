@@ -19,6 +19,9 @@ export function temaDelSistema(): Tema {
 
 export function aplicarTema(tema: Tema): void {
   document.documentElement.classList.toggle("dark", tema === "dark");
+  // El tile claro contrasta sobre tema oscuro y el oscuro sobre tema claro.
+  const icono = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  if (icono) icono.href = tema === "dark" ? "/logo-n1.svg" : "/logo-n2.svg";
 }
 
 /** Aplica el tema antes del primer render y fija el estado compartido. */

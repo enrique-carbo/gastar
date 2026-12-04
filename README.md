@@ -81,11 +81,12 @@ verifica que migraciones y `docs/schema.sql` describan el mismo esquema.
 
 ## Iconos
 
-Fuentes en `public/`: `logo1.svg` (sin la G, para tamaños chicos) y
-`logo2.svg` (con la G, para tamaños grandes). El resultado híbrido se regenera
-con `pnpm icons` (requiere ImageMagick): Tauri genera todos los tamaños desde
-`logo2` y el script reemplaza los tamaños ≤64 y los launchers de Android por
-`logo1`. Los archivos quedan en `src-tauri/icons/`.
+Fuentes en `public/`: `logo-n1.svg` (tile claro, se usa con tema oscuro) y
+`logo-n2.svg` (tile oscuro, se usa con tema claro). Ninguno lleva la G. El
+favicon del browser sigue al tema; los iconos del SO son estáticos y se generan
+siempre desde `logo-n2` con `pnpm icons`. Ya no se necesita ImageMagick. Los
+archivos quedan en `src-tauri/icons/`. `logo1.svg` y `logo2.svg` son los
+originales con la G: quedan como referencia, pero ya no se usan.
 
 En Android, `pnpm icons` debe correr **después** de `pnpm tauri android init`:
 Tauri escribe los iconos en `src-tauri/gen/android/.../res` solo si el proyecto

@@ -47,10 +47,11 @@ La fuente de verdad del modelo es `docs/gastar.md` (decisiones) y
   constantes de `src/components/ui.ts` (`tarjeta`, `input`, `boton`, `etiqueta`,
   `colorTipo`) en vez de repetir clases largas.
 - Iconos con **Lucide** (`lucide-react`); no usar emojis como iconos.
-- Iconos de la app: fuentes en `public/logo1.svg` y `public/logo2.svg`;
-  regenerar con `pnpm icons`. En Android debe correr **después** de
-  `pnpm tauri android init`, porque Tauri escribe en `gen/android/.../res`
-  solo si el proyecto ya existe.
+- Iconos de la app: fuentes en `public/logo-n1.svg` (tile claro, tema oscuro)
+  y `public/logo-n2.svg` (tile oscuro, tema claro), sin la G. El favicon sigue
+  al tema; los iconos del SO se generan desde `logo-n2` con `pnpm icons`.
+  En Android debe correr **después** de `pnpm tauri android init`, porque
+  Tauri escribe en `gen/android/.../res` solo si el proyecto ya existe.
 - Hooks custom en `src/hooks/`, prefijo `use`.
 - Servicios (acceso a DB, backup) en `src/services/`.
 - Tipos de dominio en `src/types/`.
