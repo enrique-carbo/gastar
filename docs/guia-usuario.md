@@ -217,6 +217,11 @@ transaccional: si algo falla, la base queda intacta.
 Se pide la contraseña del backup. Si es un backup antiguo sin cifrar (de 0.1.x),
 dejá el campo vacío.
 
+Un backup exportado por esta versión autentica también sus metadatos, así que
+**no se puede importar en versiones anteriores** (falla como contraseña
+incorrecta). Los backups viejos sí se siguen importando: actualizá los dos
+dispositivos antes de mover datos del nuevo al viejo.
+
 > Recomendación: hacé backups periódicos y probá restaurar uno de vez en cuando.
 > Sin sincronización, el backup es la única red de seguridad.
 

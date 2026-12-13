@@ -246,12 +246,18 @@ export function formatCurrency(
   `gastar.db`. Los backups ya exportados conservan su propia contraseña.
 - Prohibido guardar la clave en `localStorage`, en logs o en variables globales
   del frontend.
-- El backup se cifra con AES-256-GCM, AAD `gastar-backup-v1`, sal de 16 bytes y
-  nonce de 12 bytes. La contraseña del backup se elige al exportar (mínimo 8
-  caracteres) y se deriva con Argon2id con los parámetros del manifiesto.
+- El backup se cifra con AES-256-GCM, sal de 16 bytes y nonce de 12 bytes. La
+  contraseña se elige al exportar (mínimo 8) y se deriva con Argon2id.
+  Los exports nuevos usan **AAD v2** (`gastar-backup-v2` + manifiesto canónico),
+  así que alterar `schemaVersion`, `monedas`, `exportedAt` o los parámetros del
+  KDF invalida el tag. El import sigue aceptando **AAD v1** para backups viejos;
+  un app vieja no puede leer un backup v2.
 - Exportar siempre cifra: `manifest.json` + `data.enc`. Importar acepta el
   formato viejo (`data.json` plano) por compatibilidad, pero nunca se vuelve a
   exportar en texto plano.
+- La webview corre con CSP estricta en producción (`script-src 'self'`, sin
+  `unsafe-eval`) y `devCsp` separada para el HMR de Vite. No volver a
+  `csp: null`: la app no carga contenido remoto ni scripts inline en el build.
 
 ### Backup (Fase 2)
 

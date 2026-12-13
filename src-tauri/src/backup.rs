@@ -21,7 +21,12 @@ const SCHEMA_VERSION: u32 = 1;
 const ARCHIVO_MANIFEST: &str = "manifest.json";
 const ARCHIVO_DATOS: &str = "data.json";
 const ARCHIVO_DATOS_CIFRADO: &str = "data.enc";
-const AAD_BACKUP: &[u8] = b"gastar-backup-v1";
+/// AAD fijo de backups viejos: solo autentica el contenido, no el manifiesto.
+const AAD_BACKUP_V1: &[u8] = b"gastar-backup-v1";
+/// AAD de backups nuevos: prefijo + manifiesto canónico. Un cambio en
+/// `schemaVersion`, `monedas`, `exportedAt` o los parámetros del KDF invalida
+/// el tag GCM.
+const AAD_BACKUP_V2: &[u8] = b"gastar-backup-v2";
 const LARGO_SAL: usize = 16;
 const LARGO_NONCE: usize = 12;
 /// Topes para los parámetros de KDF de un backup ajeno: evitan que un ZIP
@@ -138,6 +143,14 @@ struct Cifrado {
     m_cost: u32,
     t_cost: u32,
     p_cost: u32,
+    /// Ausente en backups viejos (AAD fijo v1). Desde v0.5 se autentica el
+    /// manifiesto completo (v2).
+    #[serde(default = "aad_version_por_defecto")]
+    aad_version: u32,
+}
+
+fn aad_version_por_defecto() -> u32 {
+    1
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -167,34 +180,59 @@ fn aleatorio<const N: usize>() -> [u8; N] {
     bytes
 }
 
-fn cifrar(clave: &str, datos: &[u8]) -> Result<(Cifrado, Vec<u8>), Error> {
+/// AAD de un manifiesto: fijo para v1 y prefijo + manifiesto para v2.
+fn aad_manifiesto(manifest: &Manifest) -> Result<Vec<u8>, Error> {
+    let cifrado = manifest
+        .cifrado
+        .as_ref()
+        .ok_or_else(|| Error::Formato("falta el bloque cifrado".into()))?;
+    if cifrado.aad_version >= 2 {
+        let mut aad = AAD_BACKUP_V2.to_vec();
+        // Serialización canónica: mismo struct y orden de campos al cifrar y
+        // al descifrar, aunque el JSON del ZIP esté formateado distinto.
+        aad.extend(serde_json::to_vec(manifest)?);
+        Ok(aad)
+    } else {
+        Ok(AAD_BACKUP_V1.to_vec())
+    }
+}
+
+/// Cifra `datos` usando los parámetros ya fijados en el manifiesto. Así el AAD
+/// puede cubrir el manifiesto completo (incluida sal y nonce).
+fn cifrar(clave: &str, datos: &[u8], manifest: &Manifest) -> Result<Vec<u8>, Error> {
     if clave.chars().count() < LARGO_CLAVE_MINIMO {
         return Err(Error::ClaveCorta);
     }
-    let sal: [u8; LARGO_SAL] = aleatorio();
-    let nonce: [u8; LARGO_NONCE] = aleatorio();
-    let clave_derivada = derivar_clave(clave, &sal, M_COST, T_COST, P_COST)?;
+    let cifrado = manifest
+        .cifrado
+        .as_ref()
+        .ok_or_else(|| Error::Formato("falta el bloque cifrado".into()))?;
+    let sal = BASE64
+        .decode(&cifrado.salt)
+        .map_err(|e| Error::Cifrado(format!("sal inválida: {e}")))?;
+    let nonce = BASE64
+        .decode(&cifrado.nonce)
+        .map_err(|e| Error::Cifrado(format!("nonce inválido: {e}")))?;
+    if sal.len() != LARGO_SAL {
+        return Err(Error::Cifrado("sal inválida".into()));
+    }
+    if nonce.len() != LARGO_NONCE {
+        return Err(Error::Cifrado("nonce inválido".into()));
+    }
+    let clave_derivada =
+        derivar_clave(clave, &sal, cifrado.m_cost, cifrado.t_cost, cifrado.p_cost)?;
+    let aad = aad_manifiesto(manifest)?;
     let cifrador = Aes256Gcm::new_from_slice(clave_derivada.as_ref())
         .map_err(|e| Error::Cifrado(e.to_string()))?;
-    let contenido = cifrador
+    cifrador
         .encrypt(
             Nonce::from_slice(&nonce),
             Payload {
                 msg: datos,
-                aad: AAD_BACKUP,
+                aad: &aad,
             },
         )
-        .map_err(|e| Error::Cifrado(e.to_string()))?;
-    let metadatos = Cifrado {
-        algoritmo: "AES-256-GCM".into(),
-        kdf: "argon2id".into(),
-        salt: BASE64.encode(sal),
-        nonce: BASE64.encode(nonce),
-        m_cost: M_COST,
-        t_cost: T_COST,
-        p_cost: P_COST,
-    };
-    Ok((metadatos, contenido))
+        .map_err(|e| Error::Cifrado(e.to_string()))
 }
 
 fn validar_kdf(m_cost: u32, t_cost: u32, p_cost: u32) -> Result<(), Error> {
@@ -209,7 +247,11 @@ fn validar_kdf(m_cost: u32, t_cost: u32, p_cost: u32) -> Result<(), Error> {
     Ok(())
 }
 
-fn descifrar(clave: &str, cifrado: &Cifrado, contenido: &[u8]) -> Result<Vec<u8>, Error> {
+fn descifrar(clave: &str, manifest: &Manifest, contenido: &[u8]) -> Result<Vec<u8>, Error> {
+    let cifrado = manifest
+        .cifrado
+        .as_ref()
+        .ok_or_else(|| Error::Formato("falta el bloque cifrado".into()))?;
     if cifrado.algoritmo != "AES-256-GCM" {
         return Err(Error::Cifrado(format!(
             "algoritmo {} no soportado",
@@ -234,6 +276,7 @@ fn descifrar(clave: &str, cifrado: &Cifrado, contenido: &[u8]) -> Result<Vec<u8>
     }
     let clave_derivada =
         derivar_clave(clave, &sal, cifrado.m_cost, cifrado.t_cost, cifrado.p_cost)?;
+    let aad = aad_manifiesto(manifest)?;
     let cifrador = Aes256Gcm::new_from_slice(clave_derivada.as_ref())
         .map_err(|e| Error::Cifrado(e.to_string()))?;
     cifrador
@@ -241,7 +284,7 @@ fn descifrar(clave: &str, cifrado: &Cifrado, contenido: &[u8]) -> Result<Vec<u8>
             Nonce::from_slice(&nonce),
             Payload {
                 msg: contenido,
-                aad: AAD_BACKUP,
+                aad: &aad,
             },
         )
         .map_err(|_| Error::ClaveIncorrecta)
@@ -351,8 +394,18 @@ pub async fn exportar(pool: &SqlitePool, clave: &str) -> Result<(Vec<u8>, Resume
         asientos,
     };
     let json_datos = serde_json::to_vec_pretty(&datos)?;
-    let (cifrado, contenido) = cifrar(clave, &json_datos)?;
-
+    let sal: [u8; LARGO_SAL] = aleatorio();
+    let nonce: [u8; LARGO_NONCE] = aleatorio();
+    let cifrado = Cifrado {
+        algoritmo: "AES-256-GCM".into(),
+        kdf: "argon2id".into(),
+        salt: BASE64.encode(sal),
+        nonce: BASE64.encode(nonce),
+        m_cost: M_COST,
+        t_cost: T_COST,
+        p_cost: P_COST,
+        aad_version: 2,
+    };
     let manifest = Manifest {
         schema_version: SCHEMA_VERSION,
         app_version: env!("CARGO_PKG_VERSION").to_string(),
@@ -360,6 +413,7 @@ pub async fn exportar(pool: &SqlitePool, clave: &str) -> Result<(Vec<u8>, Resume
         monedas: datos.monedas.iter().map(|m| m.codigo.clone()).collect(),
         cifrado: Some(cifrado),
     };
+    let contenido = cifrar(clave, &json_datos, &manifest)?;
 
     let mut cursor = Cursor::new(Vec::new());
     {
@@ -389,10 +443,10 @@ pub async fn importar(
         return Err(Error::Version(manifest.schema_version, SCHEMA_VERSION));
     }
     let datos: DatosBackup = match &manifest.cifrado {
-        Some(cifrado) => {
+        Some(_) => {
             let clave = clave.ok_or(Error::ClaveRequerida)?;
             let contenido = leer_bytes(&mut zip, ARCHIVO_DATOS_CIFRADO)?;
-            let plano = descifrar(clave, cifrado, &contenido)?;
+            let plano = descifrar(clave, &manifest, &contenido)?;
             serde_json::from_slice(&plano)?
         }
         None => leer_json(&mut zip, ARCHIVO_DATOS)?,
@@ -542,7 +596,7 @@ fn leer_bytes<R: Read + std::io::Seek>(
     zip: &mut ZipArchive<R>,
     nombre: &str,
 ) -> Result<Vec<u8>, Error> {
-    let mut archivo = zip
+    let archivo = zip
         .by_name(nombre)
         .map_err(|_| Error::Formato(format!("falta {nombre}")))?;
     // Se valida el tamaño declarado y además se corta la lectura: un header
@@ -864,6 +918,21 @@ mod tests {
         .expect("leer saldos")
     }
 
+    fn zip_cifrado(manifest: &[u8], contenido: &[u8]) -> Vec<u8> {
+        let mut cursor = Cursor::new(Vec::new());
+        {
+            let mut zip = ZipWriter::new(&mut cursor);
+            let opciones =
+                SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+            zip.start_file(ARCHIVO_MANIFEST, opciones).unwrap();
+            zip.write_all(manifest).unwrap();
+            zip.start_file(ARCHIVO_DATOS_CIFRADO, opciones).unwrap();
+            zip.write_all(contenido).unwrap();
+            zip.finish().unwrap();
+        }
+        cursor.into_inner()
+    }
+
     fn zip_con(manifest: &str, datos: &str) -> Vec<u8> {
         let mut cursor = Cursor::new(Vec::new());
         {
@@ -1110,6 +1179,99 @@ mod tests {
         std::fs::remove_dir(dir).ok();
     }
 
+    #[tokio::test]
+    async fn el_backup_nuevo_autentica_el_manifiesto() {
+        let (_dir, pool) = pool_nueva().await;
+        sembrar(&pool).await;
+        let (bytes, _) = exportar(&pool, "clave-segura").await.expect("exportar");
+
+        let mut zip = ZipArchive::new(Cursor::new(&bytes)).expect("zip");
+        let manifest: Manifest = leer_json(&mut zip, ARCHIVO_MANIFEST).expect("manifest");
+        assert_eq!(manifest.cifrado.expect("cifrado").aad_version, 2);
+    }
+
+    #[tokio::test]
+    async fn manipular_el_manifiesto_invalida_el_backup() {
+        let (_dir_origen, origen) = pool_nueva().await;
+        sembrar(&origen).await;
+        let (bytes, _) = exportar(&origen, "clave-segura")
+            .await
+            .expect("exportar");
+
+        let mut zip = ZipArchive::new(Cursor::new(&bytes)).expect("zip");
+        let mut manifest_texto = String::new();
+        zip.by_name(ARCHIVO_MANIFEST)
+            .expect("manifest")
+            .read_to_string(&mut manifest_texto)
+            .expect("leer manifest");
+        let mut contenido = Vec::new();
+        zip.by_name(ARCHIVO_DATOS_CIFRADO)
+            .expect("datos")
+            .read_to_end(&mut contenido)
+            .expect("leer datos");
+
+        // `exportedAt` viajaba sin autenticar en v1: con v2 el tag GCM falla.
+        let mut manifest: serde_json::Value =
+            serde_json::from_str(&manifest_texto).expect("json");
+        manifest["exportedAt"] =
+            serde_json::Value::String("1999-01-01T00:00:00.000Z".into());
+        let manipulado = serde_json::to_vec(&manifest).expect("serializar");
+
+        let (_dir_destino, destino) = pool_nueva().await;
+        let resultado = importar(
+            &destino,
+            &zip_cifrado(&manipulado, &contenido),
+            Some("clave-segura"),
+        )
+        .await;
+        assert!(
+            matches!(resultado, Err(Error::ClaveIncorrecta)),
+            "un manifiesto alterado debe rechazarse: {resultado:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn importa_un_backup_legacy_con_aad_v1() {
+        let manifest = Manifest {
+            schema_version: SCHEMA_VERSION,
+            app_version: "0.4.0".into(),
+            exported_at: "2026-01-01T00:00:00.000Z".into(),
+            monedas: vec![],
+            cifrado: Some(Cifrado {
+                algoritmo: "AES-256-GCM".into(),
+                kdf: "argon2id".into(),
+                salt: BASE64.encode([7u8; LARGO_SAL]),
+                nonce: BASE64.encode([8u8; LARGO_NONCE]),
+                m_cost: M_COST,
+                t_cost: T_COST,
+                p_cost: P_COST,
+                aad_version: 1,
+            }),
+        };
+        let datos = DatosBackup {
+            monedas: vec![],
+            libros: vec![],
+            cuentas: vec![],
+            asientos: vec![],
+        };
+        let json = serde_json::to_vec(&datos).expect("datos");
+        let contenido = cifrar("clave-segura", &json, &manifest).expect("cifrar legacy");
+        let manifest_json = serde_json::to_vec(&manifest).expect("manifest");
+        let bytes = zip_cifrado(&manifest_json, &contenido);
+
+        let (_dir, pool) = pool_nueva().await;
+        sembrar(&pool).await;
+        let resumen = importar(&pool, &bytes, Some("clave-segura"))
+            .await
+            .expect("importar legacy");
+        assert_eq!(resumen.libros, 0);
+        let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM libros")
+            .fetch_one(&pool)
+            .await
+            .expect("contar");
+        assert_eq!(total, 0, "el backup v1 reemplaza los datos");
+    }
+
     #[test]
     fn rechaza_kdf_y_tamano_fuera_de_rango() {
         assert!(validar_kdf(M_COST, T_COST, P_COST).is_ok());
@@ -1124,18 +1286,25 @@ mod tests {
 
     #[test]
     fn rechaza_sal_de_backup_con_largo_incorrecto() {
-        let cifrado = Cifrado {
-            algoritmo: "AES-256-GCM".into(),
-            kdf: "argon2id".into(),
-            salt: BASE64.encode([0u8; 8]),
-            nonce: BASE64.encode([0u8; LARGO_NONCE]),
-            m_cost: M_COST,
-            t_cost: T_COST,
-            p_cost: P_COST,
+        let manifest = Manifest {
+            schema_version: SCHEMA_VERSION,
+            app_version: "test".into(),
+            exported_at: "2026-01-01T00:00:00.000Z".into(),
+            monedas: vec![],
+            cifrado: Some(Cifrado {
+                algoritmo: "AES-256-GCM".into(),
+                kdf: "argon2id".into(),
+                salt: BASE64.encode([0u8; 8]),
+                nonce: BASE64.encode([0u8; LARGO_NONCE]),
+                m_cost: M_COST,
+                t_cost: T_COST,
+                p_cost: P_COST,
+                aad_version: 2,
+            }),
         };
         // La validación de la sal ocurre antes de derivar: no cuesta Argon2.
         assert!(matches!(
-            descifrar("clave-suficiente", &cifrado, b"no-importa"),
+            descifrar("clave-suficiente", &manifest, b"no-importa"),
             Err(Error::Cifrado(_))
         ));
     }
