@@ -7,8 +7,38 @@ on:
       - "v*"
 
 jobs:
+  verify:
+    name: Verificación (typecheck + tests)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v5
+        with:
+          version: 12.23.0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Instalar dependencias del sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential file libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev \
+            patchelf rpm libfuse2
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm check
+
   linux:
     name: Linux (deb + rpm + AppImage)
+    needs: [verify]
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v5
@@ -51,6 +81,7 @@ jobs:
 
   windows:
     name: Windows (NSIS + MSI)
+    needs: [verify]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -84,10 +115,12 @@ jobs:
 
   android:
     name: Android (APK release, aarch64)
+    needs: [verify]
     runs-on: ubuntu-latest
     env:
       NDK_VERSION: "27.0.12077973"
-      ANDROID_PLATFORM: "37.0"
+      # sdkmanager usa `platforms;android-<API>` (entero), no `37.0`.
+      ANDROID_PLATFORM: "37"
       ANDROID_BUILD_TOOLS: "37.0.0"
     steps:
       - uses: actions/checkout@v5
@@ -155,12 +188,22 @@ jobs:
         run: pnpm icons
 
       - name: Configurar firma Android
+        env:
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
         run: |
+          # Validar antes de tocar el proyecto: un secret vacío antes fallaba
+          # después como un error críptico de Gradle.
+          test -n "$KEY_ALIAS" || { echo "falta ANDROID_KEY_ALIAS"; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "falta ANDROID_KEY_PASSWORD"; exit 1; }
+          test -n "$KEY_BASE64" || { echo "falta ANDROID_KEY_BASE64"; exit 1; }
           python3 scripts/configurar-firma-android.py
           cd src-tauri/gen/android
-          echo "keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}" > keystore.properties
-          echo "password=${{ secrets.ANDROID_KEY_PASSWORD }}" >> keystore.properties
-          base64 -d <<< "${{ secrets.ANDROID_KEY_BASE64 }}" > "$RUNNER_TEMP/keystore.p12"
+          echo "keyAlias=$KEY_ALIAS" > keystore.properties
+          echo "password=$KEY_PASSWORD" >> keystore.properties
+          base64 -d <<< "$KEY_BASE64" > "$RUNNER_TEMP/keystore.p12"
+          test -s "$RUNNER_TEMP/keystore.p12" || { echo "keystore vacío"; exit 1; }
           echo "storeFile=$RUNNER_TEMP/keystore.p12" >> keystore.properties
 
       # `android build` compila en release por defecto; solo existe --debug.

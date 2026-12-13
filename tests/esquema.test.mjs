@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 
@@ -7,6 +7,17 @@ const ESQUEMA = readFileSync(
   new URL("../docs/schema.sql", import.meta.url),
   "utf8",
 );
+
+// Las migraciones son lo que aplica la app en producción (db.rs). Testear solo
+// docs/schema.sql permitiría que divergieran sin que nadie lo notara.
+const DIR_MIGRACIONES = new URL("../src-tauri/migrations/", import.meta.url);
+const MIGRACIONES = readdirSync(DIR_MIGRACIONES)
+  .filter((archivo) => /^\d+_.+\.sql$/.test(archivo))
+  .sort((a, b) => Number.parseInt(a, 10) - Number.parseInt(b, 10))
+  .map((archivo) =>
+    readFileSync(new URL(archivo, DIR_MIGRACIONES), "utf8"),
+  )
+  .join("\n");
 
 const LIBRO = "11111111-1111-4111-8111-111111111111";
 const LIBRO2 = "22222222-2222-4222-8222-222222222222";
@@ -24,9 +35,9 @@ const SUELDO = "c0000004-0000-4000-8000-000000000004";
 const ALIMENTOS = "c0000005-0000-4000-8000-000000000005";
 const CAJA2 = "d0000001-0000-4000-8000-000000000001";
 
-function nuevaBd() {
+function nuevaBd(sql = ESQUEMA) {
   const db = new DatabaseSync(":memory:");
-  db.exec(ESQUEMA);
+  db.exec(sql);
   db.exec("PRAGMA foreign_keys = ON;");
   return db;
 }
@@ -370,4 +381,151 @@ test("una cuenta archivada sigue aportando a los saldos", (t) => {
 
   db.prepare("UPDATE cuentas SET archived = 1 WHERE id = ?").run(EFECTIVO);
   assert.equal(saldos(db).get("Efectivo"), -100);
+});
+
+test("rechaza fechas de asiento imposibles o con formato distinto", (t) => {
+  const db = nuevaBd();
+  t.after(() => db.close());
+  sembrarCasa(db);
+
+  for (const fecha of ["2026-02-30", "28/02/2026", "2026-2-01"]) {
+    assert.throws(
+      () =>
+        insertarAsiento(db, {
+          id: "f0000004-0000-4000-8000-000000000004",
+          fecha,
+          monto: 100,
+          origen: EFECTIVO,
+          destino: ALIMENTOS,
+        }),
+      /CHECK constraint failed/,
+      `la fecha ${fecha} no debería aceptarse`,
+    );
+  }
+});
+
+test("el nombre de cuenta es único entre hermanos", (t) => {
+  const db = nuevaBd();
+  t.after(() => db.close());
+  sembrarCasa(db);
+
+  assert.throws(
+    () =>
+      insertarCuenta(
+        db,
+        "c0000006-0000-4000-8000-000000000006",
+        LIBRO,
+        "activo",
+        null,
+        "Activos",
+      ),
+    /UNIQUE constraint failed/,
+  );
+  assert.throws(
+    () =>
+      insertarCuenta(
+        db,
+        "c0000007-0000-4000-8000-000000000007",
+        LIBRO,
+        "activo",
+        ACT,
+        "Efectivo",
+      ),
+    /UNIQUE constraint failed/,
+  );
+});
+
+test("el tipo y el padre de una cuenta son inmutables", (t) => {
+  const db = nuevaBd();
+  t.after(() => db.close());
+  sembrarCasa(db);
+
+  assert.throws(
+    () =>
+      db.prepare("UPDATE cuentas SET tipo = 'pasivo' WHERE id = ?").run(EFECTIVO),
+    /tipo de cuenta es inmutable/,
+  );
+  assert.throws(
+    () =>
+      db.prepare("UPDATE cuentas SET parent_id = ? WHERE id = ?").run(PAS, EFECTIVO),
+    /cuenta padre es inmutable/,
+  );
+});
+
+test("el libro de un asiento no se puede cambiar", (t) => {
+  const db = nuevaBd();
+  t.after(() => db.close());
+  sembrarCasa(db);
+  db.prepare("INSERT INTO libros (id, nombre, moneda) VALUES (?, ?, ?)").run(
+    LIBRO2,
+    "Negocio",
+    "USD",
+  );
+  const id = "f0000005-0000-4000-8000-000000000005";
+  insertarAsiento(db, {
+    id,
+    monto: 100,
+    origen: EFECTIVO,
+    destino: ALIMENTOS,
+  });
+
+  assert.throws(
+    () =>
+      db.prepare("UPDATE asientos SET libro_id = ? WHERE id = ?").run(LIBRO2, id),
+    /no pertenece al libro del asiento/,
+  );
+});
+
+test("archivar un libro lo saca de saldos y de flujo", (t) => {
+  const db = nuevaBd();
+  t.after(() => db.close());
+  sembrarCasa(db);
+  insertarAsiento(db, {
+    id: "e0000007-0000-4000-8000-000000000007",
+    monto: 100,
+    origen: EFECTIVO,
+    destino: ALIMENTOS,
+  });
+  assert.ok(saldos(db).size > 0);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS n FROM v_flujo_mensual").get().n,
+    1,
+  );
+
+  db.prepare("UPDATE libros SET archived = 1 WHERE id = ?").run(LIBRO);
+  assert.equal(saldos(db).size, 0);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS n FROM v_flujo_mensual").get().n,
+    0,
+  );
+});
+
+test("los invariantes también valen con las migraciones aplicadas", (t) => {
+  const db = nuevaBd(MIGRACIONES);
+  t.after(() => db.close());
+  sembrarCasa(db);
+  insertarAsiento(db, {
+    id: "e0000008-0000-4000-8000-000000000008",
+    monto: 100,
+    origen: EFECTIVO,
+    destino: ALIMENTOS,
+  });
+
+  assert.equal(saldos(db).get("Efectivo"), -100);
+  assert.equal(saldos(db).get("Alimentos"), 100);
+  assert.throws(
+    () =>
+      insertarAsiento(db, {
+        id: "f0000006-0000-4000-8000-000000000006",
+        fecha: "2026-02-30",
+        monto: 100,
+        origen: EFECTIVO,
+        destino: ALIMENTOS,
+      }),
+    /CHECK constraint failed/,
+  );
+  assert.throws(
+    () => db.prepare("DELETE FROM cuentas WHERE id = ?").run(ACT),
+    /no se puede eliminar/,
+  );
 });

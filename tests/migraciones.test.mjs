@@ -41,6 +41,29 @@ function objetos(db) {
     .map((fila) => `${fila.type}:${fila.name}`);
 }
 
+/// Compara el cuerpo SQL de vistas, triggers, índices y tablas. Se ignoran
+/// comentarios y espacios: dos definiciones con distinto formato pero igual
+/// semántica deben considerarse equivalentes.
+function normalizarSql(sql) {
+  return (sql ?? "")
+    .replace(/--[^\n]*/g, "")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function cuerpos(db) {
+  return db
+    .prepare(
+      `SELECT type, name, sql FROM sqlite_master
+       WHERE name NOT LIKE 'sqlite_%' AND name != '_sqlx_migrations'
+       ORDER BY type, name`,
+    )
+    .all()
+    .map((fila) => `${fila.type}:${fila.name}:${normalizarSql(fila.sql)}`);
+}
+
 function columnas(db) {
   const tablas = db
     .prepare(
@@ -100,5 +123,10 @@ test("aplicar las migraciones produce el mismo esquema que docs/schema.sql", (t)
     columnas(porMigraciones),
     columnas(porEsquema),
     "docs/schema.sql no coincide con las columnas de las migraciones",
+  );
+  assert.deepEqual(
+    cuerpos(porMigraciones),
+    cuerpos(porEsquema),
+    "docs/schema.sql no coincide con el SQL de tablas, vistas, triggers o índices",
   );
 });

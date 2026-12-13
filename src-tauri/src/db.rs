@@ -1232,6 +1232,45 @@ mod tests {
         assert!(!ruta.with_file_name(ARCHIVO_BOVEDA_NUEVA).exists());
     }
 
+    #[test]
+    fn recuperar_config_restaura_la_vieja_y_descarta_la_nueva() {
+        for (caso, con_activa, con_vieja, con_nueva) in [
+            ("solo vieja", false, true, false),
+            ("solo nueva", false, false, true),
+            ("ambas", false, true, true),
+            ("activa y temporales", true, true, true),
+        ] {
+            let dir = tempfile::tempdir().expect("dir temporal");
+            let ruta = dir.path().join(ARCHIVO_BOVEDA);
+            let vieja = ruta.with_file_name(ARCHIVO_BOVEDA_VIEJA);
+            let nueva = ruta.with_file_name(ARCHIVO_BOVEDA_NUEVA);
+            if con_activa {
+                std::fs::write(&ruta, "activa").expect("activa");
+            }
+            if con_vieja {
+                std::fs::write(&vieja, "vieja").expect("vieja");
+            }
+            if con_nueva {
+                std::fs::write(&nueva, "nueva").expect("nueva");
+            }
+
+            recuperar_config(&ruta).expect(caso);
+
+            let contenido = std::fs::read_to_string(&ruta).unwrap_or_default();
+            if con_activa {
+                assert_eq!(contenido, "activa", "{caso}: se conserva la activa");
+            } else if con_vieja {
+                assert_eq!(contenido, "vieja", "{caso}: se restaura la vieja");
+            } else {
+                assert!(contenido.is_empty(), "{caso}: no debe inventar config");
+            }
+            if !con_activa {
+                assert!(!vieja.exists(), "{caso}: la vieja ya se restauró");
+            }
+            assert!(!nueva.exists(), "{caso}: la nueva se descarta");
+        }
+    }
+
     #[tokio::test]
     async fn rollback_no_borra_la_base_nueva_si_falla_la_restauracion() {
         let dir = tempfile::tempdir().expect("dir temporal");

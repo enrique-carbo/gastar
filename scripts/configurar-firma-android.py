@@ -14,23 +14,27 @@ RUTA = Path(
 )
 ALTERNATIVA = RUTA.with_name("build.gradle")
 
+# Sin keystore.properties (build local) la configuración de release queda
+# vacía: así no falla la configuración de Gradle con un ClassCastException.
 CREAR_RELEASE = '''        create("release") {
             val keystorePropertiesFile = rootProject.file("keystore.properties")
-            val keystoreProperties = Properties()
             if (keystorePropertiesFile.exists()) {
+                val keystoreProperties = Properties()
                 keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["password"] as String
+                storeFile = file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["password"] as String
+                storeType = "PKCS12"
             }
-            keyAlias = keystoreProperties["keyAlias"] as String
-            keyPassword = keystoreProperties["password"] as String
-            storeFile = file(keystoreProperties["storeFile"] as String)
-            storePassword = keystoreProperties["password"] as String
-            storeType = "PKCS12"
         }
 '''
 
 BLOQUE_FIRMA = "    signingConfigs {\n" + CREAR_RELEASE + "    }\n"
 
-LINEA_FIRMA = 'signingConfig = signingConfigs.getByName("release")'
+LINEA_FIRMA = '''            if (rootProject.file("keystore.properties").exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }'''
 
 
 def fallar(mensaje: str) -> None:
@@ -64,7 +68,7 @@ def main() -> None:
         pos = texto.find(marca)
         if pos != -1:
             destino = pos + len(marca)
-            texto = texto[:destino] + f"\n            {LINEA_FIRMA}\n" + texto[destino:]
+            texto = texto[:destino] + f"\n{LINEA_FIRMA}\n" + texto[destino:]
         else:
             inicio = texto.find("buildTypes {")
             if inicio == -1:
@@ -82,7 +86,7 @@ def main() -> None:
                         break
             if cierre == -1:
                 fallar("no se encontró el cierre de buildTypes")
-            bloque = f'    getByName("release") {{\n        {LINEA_FIRMA}\n    }}\n'
+            bloque = f'    getByName("release") {{\n{LINEA_FIRMA}\n    }}\n'
             texto = texto[:cierre] + bloque + texto[cierre:]
 
     archivo.write_text(texto, encoding="utf-8")

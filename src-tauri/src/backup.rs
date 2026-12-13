@@ -704,7 +704,6 @@ pub async fn importar_backup(
 mod tests {
     use super::*;
     use serde_json::json;
-    use sqlx::sqlite::SqlitePoolOptions;
 
     const ESQUEMA: &str = include_str!("../../docs/schema.sql");
     const LIBRO: &str = "11111111-1111-4111-8111-111111111111";
@@ -720,17 +719,19 @@ mod tests {
     const SUELDO: &str = "c0000004-0000-4000-8000-000000000004";
     const ALIMENTOS: &str = "c0000005-0000-4000-8000-000000000005";
 
-    async fn pool_nueva() -> SqlitePool {
-        let pool = SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect("sqlite::memory:")
+    /// Base cifrada de prueba con las mismas PRAGMAs que producción (WAL y
+    /// foreign_keys). El TempDir debe vivir mientras se usa el pool.
+    async fn pool_nueva() -> (tempfile::TempDir, SqlitePool) {
+        let dir = tempfile::tempdir().expect("dir temporal");
+        let ruta = dir.path().join("backup.db");
+        let pool = crate::db::abrir_pool(&ruta, &[1u8; 32])
             .await
-            .expect("conectar sqlite en memoria");
+            .expect("pool SQLCipher");
         sqlx::raw_sql(ESQUEMA)
             .execute(&pool)
             .await
             .expect("aplicar esquema");
-        pool
+        (dir, pool)
     }
 
     async fn insertar_cuenta(
@@ -844,7 +845,7 @@ mod tests {
 
     #[tokio::test]
     async fn exportar_e_importar_conserva_los_saldos() {
-        let origen = pool_nueva().await;
+        let (_dir_origen, origen) = pool_nueva().await;
         sembrar(&origen).await;
 
         let (bytes, resumen) = exportar(&origen, "clave-segura").await.expect("exportar");
@@ -852,7 +853,7 @@ mod tests {
         assert_eq!(resumen.cuentas, 11);
         assert_eq!(resumen.asientos, 5);
 
-        let destino = pool_nueva().await;
+        let (_dir_destino, destino) = pool_nueva().await;
         let importado = importar(&destino, &bytes, Some("clave-segura"))
             .await
             .expect("importar");
@@ -869,8 +870,41 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn importar_sobre_base_poblada_la_reemplaza_con_fk_reales() {
+        let (_dir_origen, origen) = pool_nueva().await;
+        sembrar(&origen).await;
+        let (bytes, _) = exportar(&origen, "clave-segura").await.expect("exportar");
+
+        let (_dir_destino, destino) = pool_nueva().await;
+        sqlx::query("INSERT INTO libros (id, nombre, moneda) VALUES (?1, ?2, ?3)")
+            .bind("99999999-9999-4999-8999-999999999999")
+            .bind("Libro previo")
+            .bind("USD")
+            .execute(&destino)
+            .await
+            .expect("libro previo");
+
+        let resumen = importar(&destino, &bytes, Some("clave-segura"))
+            .await
+            .expect("importar sobre datos existentes");
+        assert_eq!(resumen.libros, 1);
+
+        let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM libros")
+            .fetch_one(&destino)
+            .await
+            .expect("contar libros");
+        assert_eq!(total, 1, "el libro previo debe desaparecer");
+        let nombre: String = sqlx::query_scalar("SELECT nombre FROM libros")
+            .fetch_one(&destino)
+            .await
+            .expect("leer libro");
+        assert_eq!(nombre, "Casa");
+        assert_eq!(saldos(&origen).await, saldos(&destino).await);
+    }
+
+    #[tokio::test]
     async fn rechaza_version_incompatible_sin_tocar_datos() {
-        let pool = pool_nueva().await;
+        let (_dir, pool) = pool_nueva().await;
         sembrar(&pool).await;
 
         let manifest = json!({
@@ -899,7 +933,7 @@ mod tests {
 
     #[tokio::test]
     async fn rechaza_moneda_faltante() {
-        let pool = pool_nueva().await;
+        let (_dir, pool) = pool_nueva().await;
         sembrar(&pool).await;
 
         let manifest = json!({
@@ -922,7 +956,7 @@ mod tests {
 
     #[tokio::test]
     async fn un_asiento_invalido_hace_rollback() {
-        let pool = pool_nueva().await;
+        let (_dir, pool) = pool_nueva().await;
         sembrar(&pool).await;
 
         let manifest = json!({
@@ -973,7 +1007,7 @@ mod tests {
 
     #[tokio::test]
     async fn el_backup_exportado_esta_cifrado_y_exige_la_clave() {
-        let origen = pool_nueva().await;
+        let (_dir_origen, origen) = pool_nueva().await;
         sembrar(&origen).await;
         let (bytes, _) = exportar(&origen, "clave-segura")
             .await
@@ -988,7 +1022,7 @@ mod tests {
         let manifest: Manifest = leer_json(&mut zip, ARCHIVO_MANIFEST).expect("manifest");
         assert!(manifest.cifrado.is_some());
 
-        let destino = pool_nueva().await;
+        let (_dir_destino, destino) = pool_nueva().await;
         assert!(matches!(
             importar(&destino, &bytes, None).await,
             Err(Error::ClaveRequerida)
