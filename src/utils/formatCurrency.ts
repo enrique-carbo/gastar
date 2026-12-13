@@ -1,38 +1,86 @@
 import type { Moneda } from "../types/dominio";
 
+export interface MarcadoresNumericos {
+  decimal: string;
+  grupo: string;
+}
+
+const CACHE_MARCADORES = new Map<string, MarcadoresNumericos>();
+
+/**
+ * Separadores decimales y de miles del locale (el del dispositivo si se omite).
+ * Se cachea porque el input lo consulta en cada tecla.
+ */
+export function marcadoresNumericos(locale?: string): MarcadoresNumericos {
+  const clave = locale ?? "";
+  const cacheado = CACHE_MARCADORES.get(clave);
+  if (cacheado) return cacheado;
+
+  const partes = new Intl.NumberFormat(locale, {
+    useGrouping: true,
+  }).formatToParts(1234.5);
+  const marcadores: MarcadoresNumericos = {
+    decimal: partes.find((parte) => parte.type === "decimal")?.value ?? ".",
+    grupo: partes.find((parte) => parte.type === "group")?.value ?? ",",
+  };
+  CACHE_MARCADORES.set(clave, marcadores);
+  return marcadores;
+}
+
 /**
  * Convierte texto del usuario a unidades mínimas. Trunca el exceso de decimales.
  *
- * Acepta `1.234,56` y `1,234.56`: si aparecen ambos separadores, el último es
- * el decimal y el otro es de miles. Con un solo separador repetido se asume
- * que separa miles; con uno solo, que es decimal (así `1.999` sigue siendo
- * `1,999` y se trunca).
+ * Los separadores se interpretan según el locale con el que la app formatea el
+ * dinero (`Intl.NumberFormat`):
+ * - Si aparecen `.` y `,`, el último es decimal y el otro separa miles. Esto
+ *   acepta tanto `1.234,56` como `1,234.56` en cualquier locale.
+ * - Si un separador se repite, separa miles.
+ * - Si aparece una sola vez, manda el locale: en es-AR `.` separa miles
+ *   (`1.234` → 1234) y en en-US es decimal (`1.234` → 1,23). La excepción: si
+ *   el grupo final tiene la misma cantidad de dígitos que los decimales de la
+ *   moneda, se toma como decimal (`0.01` → 0,01 en es-AR).
  */
 export function aUnidadesMinimas(
   texto: string,
   decimales: number,
+  locale?: string,
 ): number {
   const limpio = texto.trim();
-  const negativo = limpio.startsWith("-");
+  const negativo = limpio.startsWith("-") || limpio.startsWith("−");
   const digitosYSeparadores = limpio.replace(/[^0-9.,]/g, "");
   const comas = (digitosYSeparadores.match(/,/g) ?? []).length;
   const puntos = (digitosYSeparadores.match(/\./g) ?? []).length;
+  const { decimal, grupo } = marcadoresNumericos(locale);
 
   let normalizado: string;
   if (comas > 0 && puntos > 0) {
-    const decimal =
+    // Ambos: el último es el decimal y el otro separa miles.
+    const sepDecimal =
       digitosYSeparadores.lastIndexOf(",") > digitosYSeparadores.lastIndexOf(".")
         ? ","
         : ".";
-    const miles = decimal === "," ? "." : ",";
+    const sepMiles = sepDecimal === "," ? "." : ",";
     normalizado = digitosYSeparadores
-      .split(miles)
+      .split(sepMiles)
       .join("")
-      .replace(decimal, ".");
+      .replace(sepDecimal, ".");
   } else if (comas > 1 || puntos > 1) {
     normalizado = digitosYSeparadores.replace(/[.,]/g, "");
+  } else if (comas === 1 || puntos === 1) {
+    const separador = comas === 1 ? "," : ".";
+    const digitosDespues = digitosYSeparadores
+      .slice(digitosYSeparadores.indexOf(separador) + 1)
+      .replace(/[^0-9]/g, "");
+    const esMiles =
+      separador === grupo &&
+      separador !== decimal &&
+      digitosDespues.length === 3 &&
+      digitosDespues.length !== decimales;
+    normalizado = esMiles
+      ? digitosYSeparadores.split(separador).join("")
+      : digitosYSeparadores.replace(separador, ".");
   } else {
-    normalizado = digitosYSeparadores.replace(",", ".");
+    normalizado = digitosYSeparadores;
   }
 
   const [entero, fraccion = ""] = normalizado.split(".");

@@ -9,37 +9,58 @@ import {
 const ars = { codigo: "ARS", decimales: 2 };
 
 describe("aUnidadesMinimas", () => {
-  it("convierte enteros y decimales", () => {
-    expect(aUnidadesMinimas("1500", 2)).toBe(150000);
-    expect(aUnidadesMinimas("1500,50", 2)).toBe(150050);
-    expect(aUnidadesMinimas("0.01", 2)).toBe(1);
+  it("convierte enteros y decimales en es-AR", () => {
+    expect(aUnidadesMinimas("1500", 2, "es-AR")).toBe(150000);
+    expect(aUnidadesMinimas("1500,50", 2, "es-AR")).toBe(150050);
+    expect(aUnidadesMinimas("0,01", 2, "es-AR")).toBe(1);
   });
 
-  it("conserva el signo negativo", () => {
-    expect(aUnidadesMinimas("-1500", 2)).toBe(-150000);
+  it("interpreta el punto como miles en es-AR", () => {
+    expect(aUnidadesMinimas("1.234", 2, "es-AR")).toBe(123400);
+    expect(aUnidadesMinimas("1.999", 2, "es-AR")).toBe(199900);
+    expect(aUnidadesMinimas("12.345.678,90", 2, "es-AR")).toBe(1234567890);
   });
 
-  it("trunca los decimales sobrantes", () => {
-    expect(aUnidadesMinimas("1.999", 2)).toBe(199);
+  it("interpreta el punto como decimal en en-US", () => {
+    expect(aUnidadesMinimas("1.234", 2, "en-US")).toBe(123);
+    expect(aUnidadesMinimas("0.01", 2, "en-US")).toBe(1);
+    expect(aUnidadesMinimas("1,234", 2, "en-US")).toBe(123400);
+  });
+
+  it("acepta el formato del otro locale cuando hay dos separadores", () => {
+    expect(aUnidadesMinimas("1.234,56", 2, "es-AR")).toBe(123456);
+    expect(aUnidadesMinimas("1,234.56", 2, "es-AR")).toBe(123456);
+    expect(aUnidadesMinimas("1.234,56", 2, "en-US")).toBe(123456);
+  });
+
+  it("respeta el decimales de la moneda en un separador único", () => {
+    // 0 decimales: el punto separa miles en es-AR.
+    expect(aUnidadesMinimas("1.234", 0, "es-AR")).toBe(1234);
+    // 3 decimales: el punto es decimal, coincida con el locale o no.
+    expect(aUnidadesMinimas("1.234", 3, "es-AR")).toBe(1234);
+  });
+
+  it("conserva el signo negativo (ASCII y menos tipográfico)", () => {
+    expect(aUnidadesMinimas("-1500", 2, "es-AR")).toBe(-150000);
+    expect(aUnidadesMinimas("−1.234", 2, "es-AR")).toBe(-123400);
+  });
+
+  it("quita símbolos de moneda", () => {
+    expect(aUnidadesMinimas("$ 1500", 2, "es-AR")).toBe(150000);
   });
 
   it("rechaza montos que no entran en un entero seguro", () => {
-    expect(() => aUnidadesMinimas("999999999999999999", 2)).toThrow();
-  });
-
-  it("interpreta separadores de miles y decimales", () => {
-    expect(aUnidadesMinimas("1.234,56", 2)).toBe(123456);
-    expect(aUnidadesMinimas("1,234.56", 2)).toBe(123456);
-    expect(aUnidadesMinimas("12.345.678,90", 2)).toBe(1234567890);
-    expect(aUnidadesMinimas("$ 1500", 2)).toBe(150000);
+    expect(() =>
+      aUnidadesMinimas("999999999999999999", 2, "es-AR"),
+    ).toThrow();
   });
 });
 
 describe("desdeUnidadesMinimas", () => {
-  it("es inverso de aUnidadesMinimas", () => {
+  it("es inverso de aUnidadesMinimas (incluso el prellenado en es-AR)", () => {
     for (const unidades of [0, 1, 99, 150050, 1234567890]) {
       const texto = desdeUnidadesMinimas(unidades, 2);
-      expect(aUnidadesMinimas(texto, 2)).toBe(unidades);
+      expect(aUnidadesMinimas(texto, 2, "es-AR")).toBe(unidades);
     }
   });
 

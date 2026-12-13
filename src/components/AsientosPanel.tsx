@@ -18,6 +18,7 @@ import {
   aUnidadesMinimas,
   desdeUnidadesMinimas,
   formatCurrencySeguro,
+  marcadoresNumericos,
 } from "../utils/formatCurrency";
 import { fechaHoyLocal } from "../utils/fechas";
 import { ConfirmarDialog } from "./ConfirmarDialog";
@@ -79,6 +80,7 @@ export function AsientosPanel({
     ? monedasPorCodigo.get(libroActual.moneda)
     : undefined;
   const decimales = monedaActual?.decimales ?? 2;
+  const marcadorDecimal = marcadoresNumericos().decimal;
 
   const cuentaOrigen = porId.get(origenId);
   const cuentaDestino = porId.get(destinoId);
@@ -280,9 +282,23 @@ export function AsientosPanel({
               inputMode="decimal"
               value={monto}
               onChange={(e) => setMonto(e.currentTarget.value)}
-              placeholder="0,00"
+              placeholder={
+                decimales > 0
+                  ? `0${marcadorDecimal}${"0".repeat(decimales)}`
+                  : "0"
+              }
               required
             />
+            {montoVista > 0 && libroActual && (
+              <span className="text-xs font-normal text-zinc-400">
+                Se interpreta como{" "}
+                {formatCurrencySeguro(
+                  montoVista,
+                  monedaActual,
+                  libroActual.moneda,
+                )}
+              </span>
+            )}
           </label>
 
           <label className={etiquetaCampo}>

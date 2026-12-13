@@ -179,15 +179,22 @@ await asegurarCuentasRaiz(id); // inserta Activos/Pasivos/Patrimonio/Ingresos/Ga
 
 ```typescript
 // src/utils/formatCurrency.ts
-export function aUnidadesMinimas(texto: string, decimales: number): number {
-  const normalizado = texto.trim().replace(',', '.');
-  const [entero, fraccion = ''] = normalizado.split('.');
-  const signo = entero.startsWith('-') ? -1 : 1;
-  const digits = entero.replace(/[^0-9]/g, '') || '0';
-  const frac = fraccion.replace(/[^0-9]/g, '').padEnd(decimales, '0').slice(0, decimales);
-  return signo * Number(`${digits}${frac}`);
+// Los separadores dependen del locale con el que se formatea (Intl).
+// `1.234` es 1234 en es-AR y 1,23 en en-US.
+export function aUnidadesMinimas(
+  texto: string,
+  decimales: number,
+  locale?: string,
+): number {
+  // Si hay `.` y `,`, el último es decimal; si uno se repite, separa miles.
+  // Con un solo separador manda el locale, salvo que el grupo final tenga
+  // exactamente los mismos dígitos que la moneda (0.01 -> 0,01 en es-AR).
+  // Trunca los decimales sobrantes.
 }
 ```
+
+> El input muestra un “Se interpreta como …” en vivo: el usuario ve el monto
+> parseado antes de guardar, sin tener que adivinar la convención.
 
 ### Mostrar un monto (siempre vía helper)
 
