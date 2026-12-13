@@ -239,6 +239,9 @@ export function formatCurrency(
 
 - `boveda.json` guarda `{version, kdf, salt, m_cost, t_cost, p_cost, db}`.
   **Nunca** la contraseña ni la clave derivada. La clave solo vive en memoria.
+- La base se crea, migra y verifica **antes** de persistir `boveda.json`; si
+  falla, se limpian la base y sus `-wal`/`-shm`. En el rekey, el rollback
+  restaura la configuración anterior antes de descartar la base nueva.
 - Derivación: Argon2id (19 MiB, 2 pasadas, 1 hilo) → 32 bytes. SQLCipher recibe
   la clave cruda con `PRAGMA key = "x'<64 hex>'"`, aplicada en cada conexión.
 - La bóveda se crea una vez (`crear_boveda`); luego se abre con `desbloquear` y
@@ -275,7 +278,9 @@ export function formatCurrency(
 - ZIP con `manifest.json` (camelCase: `schemaVersion`, `appVersion`, `exportedAt`,
   `monedas`, `cifrado`) y `data.enc`. El JSON interno sigue en snake_case:
   `monedas`, `libros`, `cuentas`, `asientos`.
-- Exportar: leer las cuatro tablas, serializar, cifrar y escribir el ZIP.
+- Exportar: leer las cuatro tablas en **una transacción** (snapshot), serializar,
+  cifrar y escribir el ZIP. En escritorio se escribe un temporal y se renombra,
+  para no truncar el backup anterior si falla a mitad.
 - Importar: validar versión, descifrar, validar monedas, ordenar cuentas
   padres-antes-que-hijos y reemplazar todo en **una transacción**. Si falla,
   rollback y la base queda intacta.
@@ -284,13 +289,17 @@ export function formatCurrency(
 - Un backup ajeno no es confiable: el import exige sal de 16 bytes, acota los
   parámetros de Argon2id (`m_cost` ≤ 64 MiB, `t_cost` ≤ 4, `p_cost` ≤ 8) y
   rechaza entradas descomprimidas de más de 50 MB antes de derivar.
-- El archivo se escribe/lee con `tauri-plugin-fs` (`FsExt`), que resuelve
+- El archivo se lee/escribe con `tauri-plugin-fs` (`FsExt`), que resuelve
   `content://` de Android (SAF) además de rutas normales. **No usar `std::fs`**
-  para archivos elegidos por el usuario.
+  para leer o escribir archivos elegidos por el usuario. Excepción acotada: en
+  escritorio, después de escribir el temporal con el plugin, se publica con
+  `std::fs::rename` (el plugin no expone `rename`); en Android se escribe directo
+  sobre `content://`, sin rename.
 - Tests: `cargo test` (`pnpm test:rust`) cubre el cifrado real de SQLCipher,
   el cambio de contraseña (re-exportación, verificación y alternancia de base),
-  round-trip del backup cifrado, contraseña incorrecta, versión incompatible,
-  moneda faltante, rollback y el helper de archivos con el plugin fs.
+  la recuperación de `boveda.json` ante un crash, el round-trip del backup,
+  AAD v1/v2, manifiesto manipulado, import sobre una base poblada, versión
+  incompatible, moneda faltante, rollback y el guard de SQL.
 
 ## Cómo explicar los cambios (instancia de aprendizaje)
 
@@ -332,14 +341,17 @@ una migración, cifrado o cambio de arquitectura requiere el plan completo.
 
 - `pnpm typecheck` — tipos sin empaquetar. Es el loop rápido.
 - `pnpm test` — utilidades puras en `src/**/*.test.ts` con Vitest:
-  dinero, fechas, validaciones, rutas y efecto sobre saldos.
+  dinero (locale), fechas, validaciones, árbol de cuentas, saldos y
+  estadísticas.
 - `pnpm test:sql` — `tests/esquema.test.mjs` con el runner nativo de Node y
-  `node:sqlite`. Cubre tablas, triggers, vistas e invariantes de saldo.
+  `node:sqlite`. Cubre tablas, triggers, vistas e invariantes de saldo, y
+  repite los invariantes sobre las migraciones que aplica la app.
 - `pnpm test:migraciones` — verifica que aplicar todas las migraciones produzca
-  el mismo esquema que `docs/schema.sql`.
-- `pnpm test:rust` — `cargo test`; cubre el cifrado SQLCipher (clave correcta
-  vs. incorrecta), el backup cifrado (round-trip, contraseña incorrecta,
-  validaciones y rollback transaccional).
+  el mismo esquema que `docs/schema.sql`, comparando también el SQL de tablas,
+  vistas, triggers e índices.
+- `pnpm test:rust` — `cargo test`; cubre SQLCipher, bóveda/rekey, backup cifrado
+  (AAD v1/v2, round-trip, manipulación, import sobre base poblada) y el guard
+  de `db_consultar`/`db_ejecutar`.
 - `pnpm check` — corre los cinco. Usarlo antes de dar una feature por terminada.
 - `pnpm build` es para empaquetar, no para el loop de desarrollo (Vite no
   typechequea mientras corre).

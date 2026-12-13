@@ -102,6 +102,11 @@ número de cada mes es el flujo neto (ingresos − gastos). Las devoluciones
 descuentan del total correspondiente; las transferencias y los saldos iniciales
 no aparecen.
 
+Cada mes tiene un desplegable **“Ingresos y gastos por cuenta”**: al abrirlo
+muestra las 5 cuentas con más ingresos y las 5 con más gastos, con la ruta
+completa (por ejemplo `Gastos / Alimentos`). Las devoluciones restan y las
+transferencias no aparecen.
+
 Podés elegir un rango de **6 o 12 meses**. Con **Todos** se muestra un bloque
 por libro, cada uno con su moneda: la app **nunca suma libros de monedas
 distintas**.
@@ -143,7 +148,8 @@ Campos:
 
 - **Libro**
 - **Fecha**
-- **Monto** (en la moneda del libro; se escribe con coma o punto decimal)
+- **Monto** (en la moneda del libro; usá el separador de tu dispositivo. Debajo
+  del campo la app muestra “Se interpreta como …” para que confirmes el valor)
 - **Descripción** (opcional)
 - **Desde**: cuenta de origen
 - **Hacia**: cuenta de destino
@@ -227,10 +233,23 @@ dispositivos antes de mover datos del nuevo al viejo.
 
 ## 7. Actualización
 
-### Desde 0.2.x
+### Desde 0.4.1 (incluye 0.5.0)
 
-Instalás encima y abrís con tu contraseña actual. El formato de la base no
-cambió; no hay nada que migrar.
+En escritorio y en Android se instala encima: desde 0.4.1 el APK usa la misma
+firma, así que no hace falta desinstalar y los datos se conservan. No hay
+cambios de esquema.
+
+Antes de actualizar, exportá un backup: lo exportado por 0.4.1 se puede importar
+en 0.5.0 y también sirve para volver atrás. Un backup exportado por 0.5.0
+(AAD v2) no se puede importar en 0.4.x.
+
+### Desde 0.2.x a 0.4.0
+
+En **escritorio** se instala encima y la base sigue funcionando.
+
+En **Android** esas versiones eran APK **debug**, con otra firma: Android no
+permite instalar 0.5.0 encima. Exportá un backup, desinstalá la app, instalá
+0.5.0 y recién ahí importá el backup.
 
 ### Desde 0.1.x
 
@@ -271,11 +290,14 @@ No los edites a mano.
 
 **¿Android?**  
 El APK que publica la CI es **release firmado** (no debug), para `arm64-v8a`.
-Antes de actualizar, exportá un backup: un cambio de firma puede obligar a
+Desde 0.4.1 la firma es estable, así que se instala encima. Si venís de una
+versión anterior (debug), exportá un backup: el cambio de firma obliga a
 desinstalar.
 
 ## 9. Límites conocidos
 
+- No hay auto-bloqueo por inactividad: la bóveda queda abierta hasta tocar
+  **Bloquear**. En un dispositivo compartido, bloqueala al terminar.
 - Sin partida doble real: N líneas, debe/haber y diario contable quedan fuera.
 - Sin conversión automática de moneda dentro de un libro.
 - Sin presupuestos ni reportes contables formales.

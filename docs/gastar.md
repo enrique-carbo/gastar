@@ -161,14 +161,21 @@ movimientos de pasivo y los saldos iniciales **no** afectan el flujo.
 - **Fase 1 — Core:** CRUD de libros, cuentas y asientos. SQLite + migraciones.
   Árbol único por libro, asientos de dos patas, saldos por cuenta y flujo.
 - **Fase 2 — Backup cifrado (implementada):** Exportar/importar ZIP con
-  `manifest.json` versionado y `data.enc` (AES-256-GCM). Se adelanta: es el
-  seguro de datos antes de invertir tiempo en UI.
+  `manifest.json` versionado y `data.enc` (AES-256-GCM). El export es
+  transaccional y atómico; el import autentica el manifiesto (AAD v2) y sigue
+  aceptando backups viejos (AAD v1). Se adelanta: es el seguro de datos antes
+  de invertir tiempo en UI.
 - **Fase 2.5 — Cifrado en reposo (implementada en v0.2.1):** SQLCipher con
   contraseña maestra, pantalla de desbloqueo, bloqueo manual y cambio de
   contraseña por re-exportación.
 - **Fase 3 — UI/UX (implementada):** Tailwind v4, Lucide, tema oscuro/claro
-  persistido y navegación responsive (sidebar en escritorio, barra inferior en mobile).
-- **Fase 4 — Builds:** Instaladores Linux/Windows. APK Android.
+  persistido, navegación responsive (sidebar en escritorio, barra inferior en
+  mobile), estadísticas mensuales y desglose de ingresos/gastos por cuenta.
+- **Fase 4 — Builds (implementada):** instaladores Linux/Windows y APK Android
+  firmado; CI con `verify` antes de los builds y release draft.
+- **Fase 4.5 — Endurecimiento (implementada en v0.5.0):** CSP estricta,
+  allowlist de SQL, topes en el import, orden de creación de la bóveda,
+  rollback del rekey y flavor dev de escritorio.
 - **Fase 5 — i18n:** `react-i18next`. Traducción de tipos y monedas.
 - **Fase 6 — Multi-moneda avanzada:** Asientos en moneda distinta a la del libro,
   con `tipo_cambio` y `monto_moneda_libro`. Reportes consolidados opcionales.

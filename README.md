@@ -8,7 +8,7 @@ El diseño y las decisiones viven en `docs/`:
 - `docs/SKILL.md` — convenciones de código.
 - `docs/guia-usuario.md` — guía didáctica para usar la app.
 
-## Estado: Fase 1 (core) + Fase 2 (backup cifrado) — modelo v2
+## Estado: v0.5.0 — Fases 1–4 + endurecimiento — modelo v2
 
 Modelo "GnuCash lite sin partida doble real":
 
@@ -46,14 +46,26 @@ Modelo "GnuCash lite sin partida doble real":
   los datos en una transacción: si algo falla, la base queda intacta. Sigue
   aceptando los backups viejos con `data.json` en texto plano.
 - La lectura/escritura usa `tauri-plugin-fs` (`FsExt`): rutas normales en
-  escritorio y URIs `content://` de Android (SAF) en mobile. Pendiente probarlo
-  en un dispositivo/emulador.
+  escritorio y URIs `content://` de Android (SAF) en mobile. La app ya se probó
+  instalada en Android (v0.5.0 sobre v0.4.1); el flujo SAF de backup sigue siendo
+  lo que conviene verificar en dispositivo.
 
 **Fase 3 (UI/UX):**
 - Tailwind CSS v4 (`@tailwindcss/vite`) y Lucide para iconos.
 - Tema claro/oscuro con clase `dark` en `<html>`, persistido en
   `localStorage` (clave `theme`).
 - Navegación responsive: barra lateral en escritorio y barra inferior en mobile.
+- Estadísticas mensuales y desglose de ingresos/gastos por cuenta (top 5).
+
+**Endurecimiento (v0.5.0):**
+- La bóveda se crea y verifica antes de escribir `boveda.json`; el rekey
+  restaura la configuración anterior antes de descartar la copia nueva.
+- Backup: export transaccional y escritura atómica en escritorio; import con
+  topes de KDF/tamaño y AAD v2 (los backups v1 se siguen importando).
+- SQL: `db_consultar` solo `SELECT`/`WITH` y `db_ejecutar` solo DML; se rechazan
+  `ATTACH`, `PRAGMA`, `VACUUM`, DDL y múltiples sentencias.
+- CSP estricta en producción y `devCsp` para el HMR.
+- Flavor dev de escritorio (`pnpm tauri:dev`, identifier `ar.com.gastar.dev`).
 
 La interfaz se mantiene simple: sin librería de componentes, solo utilidades de
 Tailwind y un puñado de constantes de estilo compartidas.
@@ -137,7 +149,8 @@ SQLCipher se compila con OpenSSL vendorizado
 de la libssl del sistema. La primera compilación es más lenta y en Windows y
 Android requiere `perl` y un compilador C; los runners de CI ya los tienen.
 
-La CI se dispara a mano (`workflow_dispatch`) o al pushear un tag `v*`.
+La CI corre un job `verify` (`pnpm check`) antes de Linux/Windows/Android, y se
+dispara a mano (`workflow_dispatch`) o al pushear un tag `v*`.
 
 En cada tag, el job de release crea una release **draft** con los assets ya
 adjuntos. Mientras es draft, GitHub le da una URL `untagged-...`; hay que
@@ -151,10 +164,10 @@ Vite no typechequea mientras corre. Para iterar usá:
 
 ```bash
 pnpm typecheck   # tsc --noEmit, rápido
-pnpm test        # utilidades: dinero, fechas, signos, árbol (Vitest)
-pnpm test:sql    # esquema, triggers y vistas (Node + node:sqlite)
-pnpm test:migraciones # migraciones y docs/schema.sql coinciden
-pnpm test:rust   # cifrado SQLCipher y backup: round-trip, versión, monedas y rollback
+pnpm test        # dinero (locale), fechas, saldos, estadísticas, validaciones (Vitest)
+pnpm test:sql    # esquema, triggers, vistas e invariantes sobre las migraciones
+pnpm test:migraciones # migraciones y docs/schema.sql, incluido el SQL de vistas/triggers
+pnpm test:rust   # SQLCipher, bóveda/rekey, backup AAD v1/v2, rollback y guard SQL
 pnpm check       # typecheck + test + test:sql + test:migraciones + test:rust
 ```
 
