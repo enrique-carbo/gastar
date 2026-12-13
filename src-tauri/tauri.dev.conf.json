@@ -1,0 +1,15 @@
+{
+  "productName": "GASTAR Dev",
+  "identifier": "ar.com.gastar.dev",
+  "app": {
+    "windows": [
+      {
+        "title": "GASTAR Dev",
+        "width": 1000,
+        "height": 700,
+        "minWidth": 360,
+        "minHeight": 480
+      }
+    ]
+  }
+}

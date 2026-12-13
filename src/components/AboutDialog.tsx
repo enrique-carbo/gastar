@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { getVersion } from "@tauri-apps/api/app";
+import { getIdentifier, getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Database, ExternalLink, Info, MonitorSmartphone, X } from "lucide-react";
 import { APP } from "../config/app";
@@ -32,6 +32,7 @@ function Fila({
 
 export function AboutDialog({ abierto, onCerrar }: Props) {
   const [version, setVersion] = useState("0.1.0");
+  const [identificador, setIdentificador] = useState<string>(APP.identificador);
 
   useEffect(() => {
     if (!abierto) return;
@@ -40,6 +41,16 @@ export function AboutDialog({ abierto, onCerrar }: Props) {
     getVersion()
       .then((v) => {
         if (!cancelado) setVersion(v);
+      })
+      .catch(() => {
+        // En un navegador sin Tauri queda el fallback.
+      });
+
+    // El identifier real distingue el flavor dev del de producción; el valor
+    // hardcodeado de APP queda solo como fallback del navegador.
+    getIdentifier()
+      .then((id) => {
+        if (!cancelado) setIdentificador(id);
       })
       .catch(() => {
         // En un navegador sin Tauri queda el fallback.
@@ -100,7 +111,7 @@ export function AboutDialog({ abierto, onCerrar }: Props) {
 
         <dl className="mt-4 space-y-2 text-sm">
           <Fila etiqueta="Versión" valor={`v${version}`} />
-          <Fila etiqueta="Identificador" valor={APP.identificador} />
+          <Fila etiqueta="Identificador" valor={identificador} />
           <Fila
             etiqueta="Datos"
             valor="SQLite local (sin nube)"

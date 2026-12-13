@@ -55,6 +55,7 @@ export function AsientosPanel({
   const [origenId, setOrigenId] = useState("");
   const [destinoId, setDestinoId] = useState("");
   const [descripcion, setDescripcion] = useState("");
+  const [guardando, setGuardando] = useState(false);
   const [filtroCuenta, setFiltroCuenta] = useState("");
   const [orden, setOrden] = useState<Orden>("fecha-desc");
 
@@ -139,20 +140,25 @@ export function AsientosPanel({
 
   async function guardar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    if (!libroId || !origenId || !destinoId) return;
-    const ok = await ejecutar(async () => {
-      const datos = {
-        libroId,
-        fecha,
-        montoUnidades: aUnidadesMinimas(monto, decimales),
-        origenId,
-        destinoId,
-        descripcion,
-      };
-      if (editando) await actualizarAsiento(editando, datos);
-      else await crearAsiento(datos);
-    });
-    if (ok) limpiar();
+    if (guardando || !libroId || !origenId || !destinoId) return;
+    setGuardando(true);
+    try {
+      const ok = await ejecutar(async () => {
+        const datos = {
+          libroId,
+          fecha,
+          montoUnidades: aUnidadesMinimas(monto, decimales),
+          origenId,
+          destinoId,
+          descripcion,
+        };
+        if (editando) await actualizarAsiento(editando, datos);
+        else await crearAsiento(datos);
+      });
+      if (ok) limpiar();
+    } finally {
+      setGuardando(false);
+    }
   }
 
   const cuentasFiltro = cuentas
@@ -347,7 +353,7 @@ export function AsientosPanel({
           )}
 
         <div className="flex flex-wrap gap-2">
-          <button type="submit" className={boton.primario}>
+          <button type="submit" className={boton.primario} disabled={guardando}>
             <Plus className="h-4 w-4" />
             {editando ? "Guardar" : "Registrar asiento"}
           </button>

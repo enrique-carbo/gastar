@@ -52,6 +52,7 @@ export function CuentasPanel({
   const [tipo, setTipo] = useState<TipoCuenta>("activo");
   const [parentId, setParentId] = useState("");
   const [nombre, setNombre] = useState("");
+  const [guardando, setGuardando] = useState(false);
   // Preferencia de vista: raíces plegadas. No se guarda en la base.
   const [plegadas, setPlegadas] = useState<Set<string>>(() => new Set());
 
@@ -119,23 +120,28 @@ export function CuentasPanel({
 
   async function guardar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    if (!libroId) return;
-    const ok = editando
-      ? await ejecutar(() => actualizarCuenta(editando, nombre))
-      : await ejecutar(() =>
-          crearCuenta({
-            libroId,
-            tipo,
-            parentId: parentId || null,
-            nombre,
-          }),
-        );
-    if (ok) {
-      // Si la raíz estaba plegada, se despliega para que se vea el cambio.
-      const objetivo = editando ?? parentId;
-      const cuenta = objetivo ? porId.get(objetivo) : undefined;
-      if (cuenta) expandirDe(cuenta);
-      limpiar();
+    if (guardando || !libroId) return;
+    setGuardando(true);
+    try {
+      const ok = editando
+        ? await ejecutar(() => actualizarCuenta(editando, nombre))
+        : await ejecutar(() =>
+            crearCuenta({
+              libroId,
+              tipo,
+              parentId: parentId || null,
+              nombre,
+            }),
+          );
+      if (ok) {
+        // Si la raíz estaba plegada, se despliega para que se vea el cambio.
+        const objetivo = editando ?? parentId;
+        const cuenta = objetivo ? porId.get(objetivo) : undefined;
+        if (cuenta) expandirDe(cuenta);
+        limpiar();
+      }
+    } finally {
+      setGuardando(false);
     }
   }
 
@@ -239,7 +245,11 @@ export function CuentasPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button type="submit" className={boton.primario} disabled={!libroId}>
+          <button
+            type="submit"
+            className={boton.primario}
+            disabled={!libroId || guardando}
+          >
             <Plus className="h-4 w-4" />
             {editando ? "Guardar" : "Crear cuenta"}
           </button>

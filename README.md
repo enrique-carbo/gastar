@@ -68,6 +68,25 @@ pnpm tauri dev
 La base cifrada se crea en el directorio de configuración de la app
 (`~/.config/ar.com.gastar/gastar.db` en Linux) junto a `boveda.json`.
 
+Para tener instalados a la vez producción y desarrollo en escritorio, se usa un
+config overlay en vez de editar `src-tauri/tauri.conf.json`:
+
+```bash
+pnpm tauri:dev        # ventana de desarrollo con identifier ar.com.gastar.dev
+pnpm tauri:build:dev  # instaladores "GASTAR Dev"
+```
+
+> **Ojo con los dos puntos:** `pnpm tauri dev` (sin `:`) sigue siendo el
+> comando de **producción** y abre la bóveda de `~/.config/ar.com.gastar/`.
+> El flavor `.dev` es `pnpm tauri:dev`. Como arranca sin `boveda.json`, el
+> primer arranque pide crear una contraseña maestra nueva.
+
+El identifier distinto cambia el directorio de datos
+(`~/.config/ar.com.gastar.dev/` en Linux) y el nombre del paquete, así que los
+dos flavors no se pisan. Las bóvedas tampoco se comparten: para llevar datos al
+flavor dev, exportá un backup cifrado desde producción e importalo ahí. El
+release de CI sigue leyendo solo `tauri.conf.json`.
+
 Si al crear la bóveda existe una `gastar.db` sin cifrar (de versiones previas),
 se aparta como `gastar.db.sin-cifrar-<timestamp>` en vez de borrarla. Esos datos
 no se importan automáticamente: exportalos con la versión anterior si los

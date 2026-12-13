@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Read, Write};
 use std::str::FromStr;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use aes_gcm::aead::{Aead, Payload};
 use aes_gcm::{Aes256Gcm, KeyInit, Nonce};
@@ -12,6 +13,7 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_fs::{FilePath, FsExt, OpenOptions};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
+use zeroize::Zeroizing;
 
 use crate::db::{BaseDatos, LARGO_CLAVE_MINIMO, M_COST, P_COST, T_COST, derivar_clave};
 
@@ -232,9 +234,12 @@ fn descifrar(clave: &str, cifrado: &Cifrado, contenido: &[u8]) -> Result<Vec<u8>
 
 /// Genera el ZIP de backup en memoria, cifrado con la contraseña indicada.
 pub async fn exportar(pool: &SqlitePool, clave: &str) -> Result<(Vec<u8>, ResumenBackup), Error> {
+    // Las cuatro tablas se leen en una sola transacción: si una escritura se
+    // intercala, el ZIP no puede quedar con cuentas/asientos huérfanos.
+    let mut tx = pool.begin().await?;
     let monedas =
         sqlx::query("SELECT codigo, simbolo, decimales, nombre_i18n FROM monedas ORDER BY codigo")
-            .fetch_all(pool)
+            .fetch_all(&mut *tx)
             .await?
             .into_iter()
             .map(|fila| -> Result<Moneda, Error> {
@@ -251,7 +256,7 @@ pub async fn exportar(pool: &SqlitePool, clave: &str) -> Result<(Vec<u8>, Resume
         "SELECT id, nombre, descripcion, moneda, created_at, updated_at, archived
          FROM libros ORDER BY id",
     )
-    .fetch_all(pool)
+    .fetch_all(&mut *tx)
     .await?
     .into_iter()
     .map(|fila| -> Result<Libro, Error> {
@@ -272,7 +277,7 @@ pub async fn exportar(pool: &SqlitePool, clave: &str) -> Result<(Vec<u8>, Resume
                 archived, protegida
          FROM cuentas ORDER BY id",
     )
-    .fetch_all(pool)
+    .fetch_all(&mut *tx)
     .await?
     .into_iter()
     .map(|fila| -> Result<Cuenta, Error> {
@@ -295,7 +300,7 @@ pub async fn exportar(pool: &SqlitePool, clave: &str) -> Result<(Vec<u8>, Resume
                 descripcion, created_at, updated_at
          FROM asientos ORDER BY id",
     )
-    .fetch_all(pool)
+    .fetch_all(&mut *tx)
     .await?
     .into_iter()
     .map(|fila| -> Result<Asiento, Error> {
@@ -314,8 +319,9 @@ pub async fn exportar(pool: &SqlitePool, clave: &str) -> Result<(Vec<u8>, Resume
     .collect::<Result<Vec<_>, _>>()?;
 
     let exportado_en: String = sqlx::query_scalar("SELECT strftime('%Y-%m-%dT%H:%M:%fZ','now')")
-        .fetch_one(pool)
+        .fetch_one(&mut *tx)
         .await?;
+    tx.commit().await?;
 
     let resumen = ResumenBackup {
         libros: libros.len(),
@@ -595,14 +601,59 @@ fn profundidad<'a>(
     Ok(nivel)
 }
 
-/// Escribe bytes usando el plugin fs. En Android resuelve `content://` (SAF);
-/// en escritorio usa el filesystem normal.
+fn ruta_archivo(ruta: &str) -> Result<FilePath, Error> {
+    FilePath::from_str(ruta).map_err(|e| Error::Formato(format!("ruta inválida: {e}")))
+}
+
+/// Escribe bytes usando el plugin fs. En una ruta de filesystem escribe un
+/// archivo vecino y lo renombra: así un fallo a mitad no destruye el backup
+/// anterior. En Android (`content://`) SAF no permite renombrar desde el
+/// plugin, así que se escribe directamente sobre el destino.
 fn escribir_archivo<R: tauri::Runtime>(
     app: &AppHandle<R>,
     ruta: &str,
     bytes: &[u8],
 ) -> Result<(), Error> {
-    let path = FilePath::from_str(ruta).expect("FilePath::from_str es infalible");
+    let path = ruta_archivo(ruta)?;
+    if let Some(destino) = path.as_path() {
+        let nombre = destino
+            .file_name()
+            .and_then(|n| n.to_str())
+            .ok_or_else(|| Error::Formato("la ruta de destino no tiene nombre".into()))?;
+        let marca = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
+        let temporal = destino.with_file_name(format!(
+            "{nombre}.{}.{marca}.tmp",
+            std::process::id()
+        ));
+        // create_new evita pisar un archivo ajeno que casualmente tenga ese
+        // nombre: si ya existe, fallamos en vez de borrarlo.
+        let mut opciones = OpenOptions::default();
+        opciones.read(false).write(true).create_new(true);
+        let resultado = (|| -> Result<(), Error> {
+            let mut archivo = app.fs().open(temporal.clone(), opciones)?;
+            archivo.write_all(bytes)?;
+            archivo.flush()?;
+            Ok(())
+        })();
+        if resultado.is_err() {
+            let _ = std::fs::remove_file(&temporal);
+            return resultado;
+        }
+        // En Windows renombrar sobre un archivo existente puede fallar.
+        #[cfg(windows)]
+        if destino.exists() {
+            std::fs::remove_file(destino)?;
+        }
+        if let Err(error) = std::fs::rename(&temporal, destino) {
+            let _ = std::fs::remove_file(&temporal);
+            return Err(Error::Io(error));
+        }
+        return Ok(());
+    }
+
     let mut opciones = OpenOptions::default();
     opciones.read(false).write(true).create(true).truncate(true);
     let mut archivo = app.fs().open(path, opciones)?;
@@ -612,8 +663,7 @@ fn escribir_archivo<R: tauri::Runtime>(
 
 /// Lee bytes usando el plugin fs, con soporte de `content://` en Android.
 fn leer_archivo<R: tauri::Runtime>(app: &AppHandle<R>, ruta: &str) -> Result<Vec<u8>, Error> {
-    let path = FilePath::from_str(ruta).expect("FilePath::from_str es infalible");
-    Ok(app.fs().read(path)?)
+    Ok(app.fs().read(ruta_archivo(ruta)?)?)
 }
 
 async fn obtener_pool(app: &AppHandle) -> Result<SqlitePool, Error> {
@@ -631,6 +681,7 @@ pub async fn exportar_backup(
     ruta: String,
     clave: String,
 ) -> Result<ResumenBackup, Error> {
+    let clave = Zeroizing::new(clave);
     let pool = obtener_pool(&app).await?;
     let (bytes, resumen) = exportar(&pool, &clave).await?;
     escribir_archivo(&app, &ruta, &bytes)?;
@@ -643,9 +694,10 @@ pub async fn importar_backup(
     ruta: String,
     clave: Option<String>,
 ) -> Result<ResumenBackup, Error> {
+    let clave = clave.map(Zeroizing::new);
     let bytes = leer_archivo(&app, &ruta)?;
     let pool = obtener_pool(&app).await?;
-    importar(&pool, &bytes, clave.as_deref()).await
+    importar(&pool, &bytes, clave.as_deref().map(|c| c.as_str())).await
 }
 
 #[cfg(test)]
@@ -969,6 +1021,19 @@ mod tests {
         assert_eq!(
             leer_archivo(app.handle(), ruta).expect("leer"),
             b"contenido"
+        );
+
+        escribir_archivo(app.handle(), ruta, b"contenido nuevo").expect("reescribir");
+        assert_eq!(
+            leer_archivo(app.handle(), ruta).expect("leer"),
+            b"contenido nuevo"
+        );
+        assert!(
+            !std::fs::read_dir(&dir)
+                .expect("leer dir")
+                .filter_map(Result::ok)
+                .any(|entrada| entrada.path().extension().is_some_and(|e| e == "tmp")),
+            "no debe quedar ningún archivo temporal"
         );
 
         std::fs::remove_file(ruta).ok();

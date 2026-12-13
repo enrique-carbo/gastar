@@ -37,6 +37,7 @@ export function LibrosPanel({ libros, monedas, ejecutar }: Props) {
   const [nombre, setNombre] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [moneda, setMoneda] = useState("ARS");
+  const [guardando, setGuardando] = useState(false);
 
   function limpiar() {
     setFormularioAbierto(false);
@@ -56,11 +57,17 @@ export function LibrosPanel({ libros, monedas, ejecutar }: Props) {
 
   async function guardar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    const datos = { nombre, descripcion, moneda };
-    const ok = editando
-      ? await ejecutar(() => actualizarLibro(editando, datos))
-      : await ejecutar(() => crearLibro(datos));
-    if (ok) limpiar();
+    if (guardando) return;
+    setGuardando(true);
+    try {
+      const datos = { nombre, descripcion, moneda };
+      const ok = editando
+        ? await ejecutar(() => actualizarLibro(editando, datos))
+        : await ejecutar(() => crearLibro(datos));
+      if (ok) limpiar();
+    } finally {
+      setGuardando(false);
+    }
   }
 
   return (
@@ -130,7 +137,7 @@ export function LibrosPanel({ libros, monedas, ejecutar }: Props) {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <button type="submit" className={boton.primario}>
+          <button type="submit" className={boton.primario} disabled={guardando}>
             <Plus className="h-4 w-4" />
             {editando ? "Guardar" : "Crear libro"}
           </button>
