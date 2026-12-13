@@ -119,8 +119,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       NDK_VERSION: "27.0.12077973"
-      # sdkmanager usa `platforms;android-<API>` (entero), no `37.0`.
-      ANDROID_PLATFORM: "37"
+      # Android admite versiones menores de SDK: `platforms;android-37.0`
+      # existe y es el paquete que usa la CI. No quitar el `.0`.
+      ANDROID_PLATFORM: "37.0"
       ANDROID_BUILD_TOOLS: "37.0.0"
     steps:
       - uses: actions/checkout@v5
