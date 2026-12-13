@@ -1,8 +1,7 @@
 [package]
 name = "gastar"
 version = "0.4.1"
-description = "A Tauri App"
-authors = ["you"]
+description = "Gestor de gastos personales offline-first"
 edition = "2024"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
@@ -29,7 +28,8 @@ tauri-plugin-fs = "2"
 thiserror = "2"
 tokio = { version = "1", features = ["sync"] }
 # SQLCipher: fuerza a `sqlx` a usar el amalgamado cifrado de SQLite.
-# `bundled` (de sqlx) y `bundled-sqlcipher` se unifican; build.rs elige SQLCipher.
+# Quien lo habilita es este feature de `libsqlite3-sys`; `build.rs` solo
+# invoca a `tauri-build`.
 libsqlite3-sys = { version = "0.30", features = ["bundled-sqlcipher-vendored-openssl"] }
 argon2 = "0.5"
 aes-gcm = "0.10"

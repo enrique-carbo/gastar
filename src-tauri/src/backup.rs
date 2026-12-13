@@ -24,6 +24,13 @@ const ARCHIVO_DATOS_CIFRADO: &str = "data.enc";
 const AAD_BACKUP: &[u8] = b"gastar-backup-v1";
 const LARGO_SAL: usize = 16;
 const LARGO_NONCE: usize = 12;
+/// Topes para los parámetros de KDF de un backup ajeno: evitan que un ZIP
+/// manipulado pida 1 GiB de RAM por pasada antes de autenticar.
+const M_COST_MAX: u32 = 65_536;
+const T_COST_MAX: u32 = 4;
+const P_COST_MAX: u32 = 8;
+/// Límite del contenido descomprimido de una entrada del ZIP (anti zip-bomb).
+const LIMITE_DESCOMPRIMIDO: u64 = 50 * 1024 * 1024;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -190,6 +197,18 @@ fn cifrar(clave: &str, datos: &[u8]) -> Result<(Cifrado, Vec<u8>), Error> {
     Ok((metadatos, contenido))
 }
 
+fn validar_kdf(m_cost: u32, t_cost: u32, p_cost: u32) -> Result<(), Error> {
+    if !(8_192..=M_COST_MAX).contains(&m_cost)
+        || !(1..=T_COST_MAX).contains(&t_cost)
+        || !(1..=P_COST_MAX).contains(&p_cost)
+    {
+        return Err(Error::Cifrado(
+            "parámetros de Argon2id fuera de rango".into(),
+        ));
+    }
+    Ok(())
+}
+
 fn descifrar(clave: &str, cifrado: &Cifrado, contenido: &[u8]) -> Result<Vec<u8>, Error> {
     if cifrado.algoritmo != "AES-256-GCM" {
         return Err(Error::Cifrado(format!(
@@ -200,17 +219,13 @@ fn descifrar(clave: &str, cifrado: &Cifrado, contenido: &[u8]) -> Result<Vec<u8>
     if cifrado.kdf != "argon2id" {
         return Err(Error::Cifrado(format!("KDF {} no soportado", cifrado.kdf)));
     }
-    if !(8_192..=1_048_576).contains(&cifrado.m_cost)
-        || !(1..=10).contains(&cifrado.t_cost)
-        || !(1..=8).contains(&cifrado.p_cost)
-    {
-        return Err(Error::Cifrado(
-            "parámetros de Argon2id fuera de rango".into(),
-        ));
-    }
+    validar_kdf(cifrado.m_cost, cifrado.t_cost, cifrado.p_cost)?;
     let sal = BASE64
         .decode(&cifrado.salt)
         .map_err(|e| Error::Cifrado(format!("sal inválida: {e}")))?;
+    if sal.len() != LARGO_SAL {
+        return Err(Error::Cifrado("sal inválida".into()));
+    }
     let nonce = BASE64
         .decode(&cifrado.nonce)
         .map_err(|e| Error::Cifrado(format!("nonce inválido: {e}")))?;
@@ -513,6 +528,16 @@ fn es_raiz_sembrada(cuenta: &Cuenta) -> bool {
     )
 }
 
+fn validar_tamano(tamano: u64) -> Result<(), Error> {
+    if tamano > LIMITE_DESCOMPRIMIDO {
+        return Err(Error::Formato(format!(
+            "el backup supera el límite de {} MB",
+            LIMITE_DESCOMPRIMIDO / (1024 * 1024)
+        )));
+    }
+    Ok(())
+}
+
 fn leer_bytes<R: Read + std::io::Seek>(
     zip: &mut ZipArchive<R>,
     nombre: &str,
@@ -520,8 +545,19 @@ fn leer_bytes<R: Read + std::io::Seek>(
     let mut archivo = zip
         .by_name(nombre)
         .map_err(|_| Error::Formato(format!("falta {nombre}")))?;
+    // Se valida el tamaño declarado y además se corta la lectura: un header
+    // mentiroso no puede forzar más de LIMITE_DESCOMPRIMIDO en memoria.
+    validar_tamano(archivo.size())?;
     let mut contenido = Vec::new();
-    archivo.read_to_end(&mut contenido)?;
+    archivo
+        .take(LIMITE_DESCOMPRIMIDO + 1)
+        .read_to_end(&mut contenido)?;
+    if contenido.len() as u64 > LIMITE_DESCOMPRIMIDO {
+        return Err(Error::Formato(format!(
+            "{nombre} supera el límite de {} MB",
+            LIMITE_DESCOMPRIMIDO / (1024 * 1024)
+        )));
+    }
     Ok(contenido)
 }
 
@@ -1072,5 +1108,35 @@ mod tests {
 
         std::fs::remove_file(ruta).ok();
         std::fs::remove_dir(dir).ok();
+    }
+
+    #[test]
+    fn rechaza_kdf_y_tamano_fuera_de_rango() {
+        assert!(validar_kdf(M_COST, T_COST, P_COST).is_ok());
+        assert!(validar_kdf(M_COST_MAX, T_COST_MAX, P_COST_MAX).is_ok());
+        assert!(validar_kdf(M_COST_MAX + 1, T_COST, P_COST).is_err());
+        assert!(validar_kdf(M_COST, T_COST_MAX + 1, P_COST).is_err());
+        assert!(validar_kdf(M_COST, T_COST, P_COST_MAX + 1).is_err());
+
+        assert!(validar_tamano(LIMITE_DESCOMPRIMIDO).is_ok());
+        assert!(validar_tamano(LIMITE_DESCOMPRIMIDO + 1).is_err());
+    }
+
+    #[test]
+    fn rechaza_sal_de_backup_con_largo_incorrecto() {
+        let cifrado = Cifrado {
+            algoritmo: "AES-256-GCM".into(),
+            kdf: "argon2id".into(),
+            salt: BASE64.encode([0u8; 8]),
+            nonce: BASE64.encode([0u8; LARGO_NONCE]),
+            m_cost: M_COST,
+            t_cost: T_COST,
+            p_cost: P_COST,
+        };
+        // La validación de la sal ocurre antes de derivar: no cuesta Argon2.
+        assert!(matches!(
+            descifrar("clave-suficiente", &cifrado, b"no-importa"),
+            Err(Error::Cifrado(_))
+        ));
     }
 }

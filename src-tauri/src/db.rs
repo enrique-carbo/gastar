@@ -63,6 +63,8 @@ pub enum Error {
     Verificacion(String),
     #[error("no se pudo restaurar la bóveda anterior: {0}")]
     Restauracion(String),
+    #[error("consulta SQL no permitida: {0}")]
+    SqlNoPermitido(String),
     #[error("no se encontró gastar.db; restaurá un backup o creá una bóveda nueva")]
     BdNoExiste,
     #[error(
@@ -557,12 +559,13 @@ fn escapar_sql(texto: &str) -> String {
 async fn exportar_base(pool: &SqlitePool, destino: &Path, clave: &[u8]) -> Result<(), Error> {
     let mut conexion = pool.acquire().await?;
     let hex = clave_hex(clave);
-    let attach = format!(
+    // El string contiene la clave en hexadecimal: se limpia al salir.
+    let attach = Zeroizing::new(format!(
         "ATTACH DATABASE '{}' AS rekey KEY \"x'{}'\"",
         escapar_sql(&destino.to_string_lossy()),
         hex.as_str()
-    );
-    sqlx::query(&attach).execute(&mut *conexion).await?;
+    ));
+    sqlx::query(&*attach).execute(&mut *conexion).await?;
     let exportacion = sqlx::query("SELECT sqlcipher_export('rekey')")
         .execute(&mut *conexion)
         .await;
@@ -815,6 +818,100 @@ pub async fn bloquear(app: AppHandle) -> Result<(), Error> {
     Ok(())
 }
 
+/// Sentencias que la app nunca emite por `db_consultar`/`db_ejecutar` y que,
+/// si un XSS llegara a invocarlas, permitirían escapar del modelo de datos
+/// (ATTACH a un archivo plano, VACUUM INTO, DDL o PRAGMA).
+const SQL_PROHIBIDO: &[&str] = &[
+    "ATTACH", "DETACH", "PRAGMA", "VACUUM", "CREATE", "DROP", "ALTER", "REINDEX", "ANALYZE",
+];
+
+fn palabras_sql(sql: &str) -> impl Iterator<Item = &str> {
+    sql.split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+}
+
+fn contiene_alguna(sql: &str, lista: &[&str]) -> bool {
+    palabras_sql(sql).any(|palabra| {
+        lista
+            .iter()
+            .any(|prohibida| palabra.eq_ignore_ascii_case(prohibida))
+    })
+}
+
+/// Primera palabra real de la sentencia, salteando comentarios iniciales.
+fn primera_palabra(sql: &str) -> String {
+    let mut resto = sql.trim_start();
+    loop {
+        if let Some(sin_linea) = resto.strip_prefix("--") {
+            resto = sin_linea
+                .split_once('\n')
+                .map_or("", |(_, despues)| despues)
+                .trim_start();
+        } else if let Some(sin_bloque) = resto.strip_prefix("/*") {
+            resto = sin_bloque
+                .split_once("*/")
+                .map_or("", |(_, despues)| despues)
+                .trim_start();
+        } else {
+            break;
+        }
+    }
+    resto
+        .split(|c: char| !c.is_ascii_alphabetic())
+        .next()
+        .unwrap_or("")
+        .to_ascii_uppercase()
+}
+
+fn una_sola_sentencia(sql: &str) -> Result<(), Error> {
+    let cuerpo = sql.trim();
+    let sin_final = cuerpo.strip_suffix(';').unwrap_or(cuerpo).trim();
+    if sin_final.contains(';') {
+        return Err(Error::SqlNoPermitido(
+            "solo se permite una sentencia por invocación".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn validar_lectura(sql: &str) -> Result<(), Error> {
+    una_sola_sentencia(sql)?;
+    let primera = primera_palabra(sql);
+    if primera != "SELECT" && primera != "WITH" {
+        return Err(Error::SqlNoPermitido(format!(
+            "se esperaba SELECT o WITH, llegó {primera}"
+        )));
+    }
+    if contiene_alguna(sql, SQL_PROHIBIDO)
+        || contiene_alguna(sql, &["INSERT", "UPDATE", "DELETE"])
+    {
+        return Err(Error::SqlNoPermitido(
+            "db_consultar solo permite lecturas".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn validar_escritura(sql: &str) -> Result<(), Error> {
+    una_sola_sentencia(sql)?;
+    let primera = primera_palabra(sql);
+    if !matches!(primera.as_str(), "INSERT" | "UPDATE" | "DELETE" | "WITH") {
+        return Err(Error::SqlNoPermitido(format!(
+            "se esperaba INSERT, UPDATE, DELETE o WITH, llegó {primera}"
+        )));
+    }
+    if contiene_alguna(sql, SQL_PROHIBIDO) {
+        return Err(Error::SqlNoPermitido(
+            "db_ejecutar no permite DDL, PRAGMA ni ATTACH".into(),
+        ));
+    }
+    if primera == "WITH" && !contiene_alguna(sql, &["INSERT", "UPDATE", "DELETE"]) {
+        return Err(Error::SqlNoPermitido(
+            "un WITH de escritura debe contener INSERT, UPDATE o DELETE".into(),
+        ));
+    }
+    Ok(())
+}
+
 fn enlazar<'a>(
     parametros: &[serde_json::Value],
     sql: &'a str,
@@ -873,6 +970,7 @@ pub async fn db_consultar(
     sql: String,
     params: Option<Vec<serde_json::Value>>,
 ) -> Result<Vec<serde_json::Value>, Error> {
+    validar_lectura(&sql)?;
     let bd = boveda(&app);
     let pool = bd.pool().await?;
     let parametros = params.unwrap_or_default();
@@ -887,6 +985,7 @@ pub async fn db_ejecutar(
     sql: String,
     params: Option<Vec<serde_json::Value>>,
 ) -> Result<u64, Error> {
+    validar_escritura(&sql)?;
     let bd = boveda(&app);
     let pool = bd.pool().await?;
     let parametros = params.unwrap_or_default();
@@ -1416,5 +1515,51 @@ mod tests {
             .expect("derivar");
         assert_eq!(a.as_ref(), b.as_ref());
         assert_ne!(a.as_ref(), c.as_ref());
+    }
+
+    #[test]
+    fn el_guard_sql_acepta_las_consultas_reales_de_la_app() {
+        for sql in [
+            "SELECT 1",
+            "  select * from libros",
+            "SELECT id FROM cuentas WHERE id = $1",
+            "WITH RECURSIVE sub(id) AS (SELECT id FROM cuentas) SELECT COUNT(*) FROM sub",
+        ] {
+            validar_lectura(sql).unwrap_or_else(|e| panic!("{sql}: {e}"));
+        }
+        for sql in [
+            "INSERT INTO libros (id, nombre) VALUES ($1, $2)",
+            "UPDATE cuentas SET archived = $2 WHERE id = $1",
+            "DELETE FROM libros",
+            "WITH RECURSIVE descendientes(id) AS (
+                 SELECT id FROM cuentas WHERE id = $1
+             ) UPDATE cuentas SET archived = $2 WHERE id IN (SELECT id FROM descendientes)",
+        ] {
+            validar_escritura(sql).unwrap_or_else(|e| panic!("{sql}: {e}"));
+        }
+    }
+
+    #[test]
+    fn el_guard_sql_rechaza_escape_y_multiple_sentencia() {
+        for sql in [
+            "PRAGMA key",
+            "ATTACH DATABASE '/tmp/x.db' AS fuga",
+            "VACUUM INTO '/tmp/copia.db'",
+            "DELETE FROM libros",
+            "WITH a AS (SELECT 1) DELETE FROM libros",
+            "SELECT 1; DROP TABLE libros",
+        ] {
+            assert!(validar_lectura(sql).is_err(), "lectura aceptó: {sql}");
+        }
+        for sql in [
+            "PRAGMA key",
+            "ATTACH DATABASE '/tmp/x.db' AS fuga",
+            "CREATE TABLE x (a)",
+            "SELECT 1",
+            "WITH a AS (SELECT 1) SELECT * FROM a",
+            "UPDATE libros SET nombre = 'x'; DROP TABLE libros",
+        ] {
+            assert!(validar_escritura(sql).is_err(), "escritura aceptó: {sql}");
+        }
     }
 }

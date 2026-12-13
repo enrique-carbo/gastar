@@ -20,6 +20,9 @@ La fuente de verdad del modelo es `docs/gastar.md` (decisiones) y
    `src/services/db.ts` reenvía a los comandos Rust `db_consultar` y
    `db_ejecutar`; se usan placeholders `$1`, `$2`, … (no `?`). La app ya no
    usa `tauri-plugin-sql` ni las capabilities `sql:*`.
+   `db_consultar` solo acepta `SELECT`/`WITH` y `db_ejecutar` solo
+   `INSERT`/`UPDATE`/`DELETE`; ambos rechazan `ATTACH`, `PRAGMA`, `VACUUM`,
+   DDL y múltiples sentencias (defensa ante un XSS).
 5. **UUID en cliente.** `crypto.randomUUID()` en el frontend al crear entidades.
 6. **Migraciones aditivas.** `src-tauri/migrations/001_esquema_inicial.sql`
    está congelada y es el baseline de las bases existentes. Nunca editar una
@@ -264,6 +267,9 @@ export function formatCurrency(
   rollback y la base queda intacta.
 - Las monedas del backup se insertan/actualizan (`ON CONFLICT`), así un backup
   con una moneda personalizada es portable.
+- Un backup ajeno no es confiable: el import exige sal de 16 bytes, acota los
+  parámetros de Argon2id (`m_cost` ≤ 64 MiB, `t_cost` ≤ 4, `p_cost` ≤ 8) y
+  rechaza entradas descomprimidas de más de 50 MB antes de derivar.
 - El archivo se escribe/lee con `tauri-plugin-fs` (`FsExt`), que resuelve
   `content://` de Android (SAF) además de rutas normales. **No usar `std::fs`**
   para archivos elegidos por el usuario.
