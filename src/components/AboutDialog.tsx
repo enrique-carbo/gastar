@@ -3,6 +3,7 @@ import { getIdentifier, getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Database, ExternalLink, Info, MonitorSmartphone, X } from "lucide-react";
 import { APP } from "../config/app";
+import { useFocoDialogo } from "../hooks/useFocoDialogo";
 import { boton, tarjeta } from "./ui";
 
 interface Props {
@@ -35,6 +36,7 @@ export function AboutDialog({ abierto, onCerrar }: Props) {
   const [version, setVersion] = useState<string | null>(null);
   const [identificador, setIdentificador] = useState<string>(APP.identificador);
   const [errorEnlace, setErrorEnlace] = useState(false);
+  const ref = useFocoDialogo<HTMLDivElement>(abierto, onCerrar);
 
   function abrirRepositorio(): void {
     setErrorEnlace(false);
@@ -63,15 +65,10 @@ export function AboutDialog({ abierto, onCerrar }: Props) {
         // En un navegador sin Tauri queda el fallback.
       });
 
-    const alPresionar = (evento: KeyboardEvent) => {
-      if (evento.key === "Escape") onCerrar();
-    };
-    window.addEventListener("keydown", alPresionar);
     return () => {
       cancelado = true;
-      window.removeEventListener("keydown", alPresionar);
     };
-  }, [abierto, onCerrar]);
+  }, [abierto]);
 
   if (!abierto) return null;
 
@@ -82,6 +79,7 @@ export function AboutDialog({ abierto, onCerrar }: Props) {
       onClick={onCerrar}
     >
       <div
+        ref={ref}
         role="dialog"
         aria-modal="true"
         aria-labelledby="about-titulo"

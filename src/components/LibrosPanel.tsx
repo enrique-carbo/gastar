@@ -15,6 +15,7 @@ import {
   eliminarLibro,
 } from "../services/db";
 import type { Libro, Moneda } from "../types/dominio";
+import { ConfirmarDialog } from "./ConfirmarDialog";
 import {
   boton,
   etiqueta,
@@ -38,6 +39,11 @@ export function LibrosPanel({ libros, monedas, ejecutar }: Props) {
   const [descripcion, setDescripcion] = useState("");
   const [moneda, setMoneda] = useState(monedas[0]?.codigo ?? "");
   const [guardando, setGuardando] = useState(false);
+  const [confirmar, setConfirmar] = useState<{
+    titulo: string;
+    descripcion: string;
+    accion: () => void;
+  } | null>(null);
 
   // Las monedas llegan del backend después del primer render: si el formulario
   // está vacío, toma la primera del catálogo en vez de asumir ARS.
@@ -212,15 +218,14 @@ export function LibrosPanel({ libros, monedas, ejecutar }: Props) {
               <button
                 type="button"
                 className={boton.peligro}
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      `¿Eliminar "${libro.nombre}" y todos sus asientos? No se puede deshacer.`,
-                    )
-                  ) {
-                    void ejecutar(() => eliminarLibro(libro.id));
-                  }
-                }}
+                onClick={() =>
+                  setConfirmar({
+                    titulo: `¿Eliminar "${libro.nombre}"?`,
+                    descripcion:
+                      "Se borran el libro y todos sus asientos. No se puede deshacer.",
+                    accion: () => void ejecutar(() => eliminarLibro(libro.id)),
+                  })
+                }
               >
                 <Trash2 className="h-4 w-4" />
                 Eliminar
@@ -235,6 +240,19 @@ export function LibrosPanel({ libros, monedas, ejecutar }: Props) {
           </li>
         )}
       </ul>
+
+      {confirmar && (
+        <ConfirmarDialog
+          titulo={confirmar.titulo}
+          descripcion={confirmar.descripcion}
+          onConfirmar={() => {
+            const accion = confirmar.accion;
+            setConfirmar(null);
+            accion();
+          }}
+          onCancelar={() => setConfirmar(null)}
+        />
+      )}
     </section>
   );
 }

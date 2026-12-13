@@ -20,6 +20,7 @@ import {
   formatCurrencySeguro,
 } from "../utils/formatCurrency";
 import { fechaHoyLocal } from "../utils/fechas";
+import { ConfirmarDialog } from "./ConfirmarDialog";
 import {
   boton,
   colorTipo,
@@ -59,6 +60,11 @@ export function AsientosPanel({
   const [destinoId, setDestinoId] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [guardando, setGuardando] = useState(false);
+  const [confirmar, setConfirmar] = useState<{
+    titulo: string;
+    descripcion: string;
+    accion: () => void;
+  } | null>(null);
   const [filtroCuenta, setFiltroCuenta] = useState("");
   const [orden, setOrden] = useState<Orden>("fecha-desc");
 
@@ -464,11 +470,14 @@ export function AsientosPanel({
                 <button
                   type="button"
                   className={boton.peligro}
-                  onClick={() => {
-                    if (window.confirm("¿Eliminar este asiento?")) {
-                      void ejecutar(() => eliminarAsiento(asiento.id));
-                    }
-                  }}
+                  onClick={() =>
+                    setConfirmar({
+                      titulo: "¿Eliminar este asiento?",
+                      descripcion: "No se puede deshacer.",
+                      accion: () =>
+                        void ejecutar(() => eliminarAsiento(asiento.id)),
+                    })
+                  }
                 >
                   <Trash2 className="h-4 w-4" />
                   Eliminar
@@ -484,6 +493,19 @@ export function AsientosPanel({
           </li>
         )}
       </ul>
+
+      {confirmar && (
+        <ConfirmarDialog
+          titulo={confirmar.titulo}
+          descripcion={confirmar.descripcion}
+          onConfirmar={() => {
+            const accion = confirmar.accion;
+            setConfirmar(null);
+            accion();
+          }}
+          onCancelar={() => setConfirmar(null)}
+        />
+      )}
     </section>
   );
 }

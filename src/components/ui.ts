@@ -60,7 +60,7 @@ export const boton = {
   peligro:
     "inline-flex items-center justify-center gap-2 rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-400/30 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/40",
   icono:
-    "inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-300 text-zinc-600 transition hover:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-400/30 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800",
+    "inline-flex h-11 w-11 items-center justify-center rounded-lg border border-zinc-300 text-zinc-600 transition hover:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-400/30 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800",
 };
 
 export const etiqueta =

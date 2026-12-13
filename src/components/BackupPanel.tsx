@@ -15,6 +15,7 @@ import {
   type ResumenBackup,
 } from "../services/backup";
 import { diasDesde, necesitaRecordatorio } from "../utils/backup";
+import { ConfirmarDialog } from "./ConfirmarDialog";
 import { DialogoClave } from "./DialogoClave";
 import { boton, tarjeta } from "./ui";
 
@@ -37,6 +38,7 @@ export function BackupPanel({ recargar, tieneDatos }: Props) {
   const [mensajeExito, setMensajeExito] = useState<string | null>(null);
   const [accion, setAccion] = useState<Accion | null>(null);
   const [errorDialogo, setErrorDialogo] = useState<string | null>(null);
+  const [confirmarImport, setConfirmarImport] = useState(false);
   const [ocupado, setOcupado] = useState(false);
 
   function abrir(nueva: Accion): void {
@@ -81,13 +83,7 @@ export function BackupPanel({ recargar, tieneDatos }: Props) {
   }
 
   function importar(): void {
-    if (
-      window.confirm(
-        "Importar un backup reemplaza TODOS los datos actuales. ¿Continuar?",
-      )
-    ) {
-      abrir("importar");
-    }
+    setConfirmarImport(true);
   }
 
   const dias = diasDesde(ultimoBackup);
@@ -165,7 +161,11 @@ export function BackupPanel({ recargar, tieneDatos }: Props) {
       </div>
 
       {mensajeExito && (
-        <div className={`${tarjeta} space-y-1`}>
+        <div
+          role="status"
+          aria-live="polite"
+          className={`${tarjeta} space-y-1`}
+        >
           <p className="flex items-center gap-2 text-sm font-medium">
             <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             {mensajeExito}
@@ -196,6 +196,19 @@ export function BackupPanel({ recargar, tieneDatos }: Props) {
           error={errorDialogo}
           onCancelar={cerrarDialogo}
           onAceptar={(clave) => void confirmarClave(clave)}
+        />
+      )}
+
+      {confirmarImport && (
+        <ConfirmarDialog
+          titulo="¿Importar este backup?"
+          descripcion="Reemplaza TODOS los datos actuales. No se puede deshacer."
+          textoConfirmar="Importar"
+          onConfirmar={() => {
+            setConfirmarImport(false);
+            abrir("importar");
+          }}
+          onCancelar={() => setConfirmarImport(false)}
         />
       )}
     </section>

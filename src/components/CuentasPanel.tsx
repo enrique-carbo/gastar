@@ -19,6 +19,7 @@ import {
 import type { Cuenta, Libro, TipoCuenta } from "../types/dominio";
 import { ETIQUETAS_TIPO, TIPOS_CUENTA } from "../types/dominio";
 import { etiquetaCuenta, raizCuenta, rutaCuenta } from "../utils/cuentas";
+import { ConfirmarDialog } from "./ConfirmarDialog";
 import {
   boton,
   colorRaiz,
@@ -53,6 +54,11 @@ export function CuentasPanel({
   const [parentId, setParentId] = useState("");
   const [nombre, setNombre] = useState("");
   const [guardando, setGuardando] = useState(false);
+  const [confirmar, setConfirmar] = useState<{
+    titulo: string;
+    descripcion: string;
+    accion: () => void;
+  } | null>(null);
   // Preferencia de vista: raíces plegadas. No se guarda en la base.
   const [plegadas, setPlegadas] = useState<Set<string>>(() => new Set());
 
@@ -309,7 +315,7 @@ export function CuentasPanel({
                     aria-expanded={!plegada}
                     aria-label={`${plegada ? "Desplegar" : "Plegar"} ${cuenta.nombre}`}
                     title={plegada ? "Desplegar" : "Plegar"}
-                    className="rounded p-0.5 text-zinc-400 transition hover:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-400/30 dark:hover:bg-zinc-800"
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded text-zinc-400 transition hover:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-400/30 dark:hover:bg-zinc-800"
                   >
                     <ChevronDown
                       className={`h-4 w-4 transition-transform ${plegada ? "-rotate-90" : ""}`}
@@ -384,15 +390,15 @@ export function CuentasPanel({
                   <button
                     type="button"
                     className={boton.peligro}
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          `¿Eliminar "${cuenta.nombre}" y sus subcuentas? No se puede deshacer.`,
-                        )
-                      ) {
-                        void ejecutar(() => eliminarCuenta(cuenta.id));
-                      }
-                    }}
+                    onClick={() =>
+                      setConfirmar({
+                        titulo: `¿Eliminar "${cuenta.nombre}"?`,
+                        descripcion:
+                          "Se borran la cuenta y sus subcuentas. No se puede deshacer.",
+                        accion: () =>
+                          void ejecutar(() => eliminarCuenta(cuenta.id)),
+                      })
+                    }
                   >
                     <Trash2 className="h-4 w-4" />
                     Eliminar
@@ -408,6 +414,19 @@ export function CuentasPanel({
           </li>
         )}
       </ul>
+
+      {confirmar && (
+        <ConfirmarDialog
+          titulo={confirmar.titulo}
+          descripcion={confirmar.descripcion}
+          onConfirmar={() => {
+            const accion = confirmar.accion;
+            setConfirmar(null);
+            accion();
+          }}
+          onCancelar={() => setConfirmar(null)}
+        />
+      )}
     </section>
   );
 }

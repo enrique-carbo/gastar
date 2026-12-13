@@ -198,7 +198,7 @@ function Aplicacion({ onBloquear }: { onBloquear: () => void }) {
                 type="button"
                 onClick={limpiarError}
                 aria-label="Cerrar error"
-                className="rounded p-0.5 text-lg leading-none transition hover:bg-white/20"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded text-lg leading-none transition hover:bg-white/20"
               >
                 ×
               </button>
@@ -207,7 +207,13 @@ function Aplicacion({ onBloquear }: { onBloquear: () => void }) {
 
           <main className="contenido-movil flex-1 px-4 pt-4 md:px-8 md:pt-8">
             {cargando ? (
-              <p className="text-sm text-zinc-500">Cargando datos…</p>
+              <p
+                role="status"
+                aria-live="polite"
+                className="text-sm text-zinc-500"
+              >
+                Cargando datos…
+              </p>
             ) : (
               <div className="mx-auto w-full max-w-3xl">
                 {pestana === "resumen" && (

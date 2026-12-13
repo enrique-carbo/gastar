@@ -106,7 +106,11 @@ export function SeguridadPanel() {
         )}
 
         {exito && (
-          <p className="flex items-start gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+          <p
+            role="status"
+            aria-live="polite"
+            className="flex items-start gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+          >
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
             Contraseña actualizada. El próximo desbloqueo usa la nueva.
           </p>

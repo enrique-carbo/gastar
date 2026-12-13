@@ -131,27 +131,27 @@ export function Resumen({
               </header>
 
               <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-xl bg-zinc-50 p-2 dark:bg-zinc-950">
+                <div className="min-w-0 rounded-xl bg-zinc-50 p-2 dark:bg-zinc-950">
                   <p className="text-[11px] uppercase tracking-wide text-zinc-500">
                     Ingresos
                   </p>
-                  <p className="mt-1 text-sm font-semibold tabular-nums">
+                  <p className="mt-1 truncate text-sm font-semibold tabular-nums">
                     {formato(fila.ingresos)}
                   </p>
                 </div>
-                <div className="rounded-xl bg-zinc-50 p-2 dark:bg-zinc-950">
+                <div className="min-w-0 rounded-xl bg-zinc-50 p-2 dark:bg-zinc-950">
                   <p className="text-[11px] uppercase tracking-wide text-zinc-500">
                     Gastos
                   </p>
-                  <p className="mt-1 text-sm font-semibold tabular-nums">
+                  <p className="mt-1 truncate text-sm font-semibold tabular-nums">
                     {formato(fila.gastos)}
                   </p>
                 </div>
-                <div className="rounded-xl bg-emerald-50 p-2 dark:bg-emerald-950/40">
+                <div className="min-w-0 rounded-xl bg-emerald-50 p-2 dark:bg-emerald-950/40">
                   <p className="text-[11px] uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
                     Flujo
                   </p>
-                  <p className="mt-1 text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
+                  <p className="mt-1 truncate text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
                     {formato(fila.flujo)}
                   </p>
                 </div>
