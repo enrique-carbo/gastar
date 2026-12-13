@@ -221,20 +221,25 @@ export function EstadisticasPanel({
                       </span>
                     </div>
                     {tieneDesglose && desglose && (
-                      <div className="mt-2 grid gap-3 border-t border-zinc-100 pt-2 sm:grid-cols-2 dark:border-zinc-800">
-                        <ListaCuentas
-                          titulo="Ingresos por cuenta (top 5)"
-                          items={desglose.ingresos}
-                          moneda={moneda}
-                          codigo={libro.moneda}
-                        />
-                        <ListaCuentas
-                          titulo="Gastos por cuenta (top 5)"
-                          items={desglose.gastos}
-                          moneda={moneda}
-                          codigo={libro.moneda}
-                        />
-                      </div>
+                      <details className="mt-2 border-t border-zinc-100 pt-2 dark:border-zinc-800">
+                        <summary className="cursor-pointer text-xs font-medium text-zinc-500 transition hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200">
+                          Ingresos y gastos por cuenta
+                        </summary>
+                        <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                          <ListaCuentas
+                            titulo="Ingresos por cuenta (top 5)"
+                            items={desglose.ingresos}
+                            moneda={moneda}
+                            codigo={libro.moneda}
+                          />
+                          <ListaCuentas
+                            titulo="Gastos por cuenta (top 5)"
+                            items={desglose.gastos}
+                            moneda={moneda}
+                            codigo={libro.moneda}
+                          />
+                        </div>
+                      </details>
                     )}
                   </li>
                 );
