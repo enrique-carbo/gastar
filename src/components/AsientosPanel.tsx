@@ -14,7 +14,12 @@ import {
 import type { Asiento, Cuenta, Libro, Moneda } from "../types/dominio";
 import { ETIQUETAS_TIPO, TIPOS_CUENTA } from "../types/dominio";
 import { efectoEnSaldo, etiquetaCuenta } from "../utils/cuentas";
-import { aUnidadesMinimas, formatCurrency } from "../utils/formatCurrency";
+import {
+  aUnidadesMinimas,
+  desdeUnidadesMinimas,
+  formatCurrencySeguro,
+} from "../utils/formatCurrency";
+import { fechaHoyLocal } from "../utils/fechas";
 import {
   boton,
   colorTipo,
@@ -37,8 +42,6 @@ interface Props {
   ejecutar: (accion: () => Promise<unknown>) => Promise<boolean>;
 }
 
-const hoy = () => new Date().toISOString().slice(0, 10);
-
 export function AsientosPanel({
   asientos,
   libros,
@@ -50,7 +53,7 @@ export function AsientosPanel({
 }: Props) {
   const [formularioAbierto, setFormularioAbierto] = useState(false);
   const [editando, setEditando] = useState<string | null>(null);
-  const [fecha, setFecha] = useState(hoy);
+  const [fecha, setFecha] = useState(fechaHoyLocal);
   const [monto, setMonto] = useState("");
   const [origenId, setOrigenId] = useState("");
   const [destinoId, setDestinoId] = useState("");
@@ -85,8 +88,8 @@ export function AsientosPanel({
 
   function formatoEfecto(unidades: number): string {
     const signo = unidades < 0 ? "−" : "+";
-    const texto = monedaActual
-      ? formatCurrency(Math.abs(unidades), monedaActual)
+    const texto = libroActual
+      ? formatCurrencySeguro(Math.abs(unidades), monedaActual, libroActual.moneda)
       : String(Math.abs(unidades));
     return `${signo}${texto}`;
   }
@@ -117,7 +120,7 @@ export function AsientosPanel({
   function limpiar() {
     setFormularioAbierto(false);
     setEditando(null);
-    setFecha(hoy());
+    setFecha(fechaHoyLocal());
     setMonto("");
     setOrigenId("");
     setDestinoId("");
@@ -132,7 +135,7 @@ export function AsientosPanel({
     setFiltroCuenta("");
     onCambiarLibro(asiento.libro_id);
     setFecha(asiento.fecha);
-    setMonto((asiento.monto / 10 ** dec).toFixed(dec));
+    setMonto(desdeUnidadesMinimas(asiento.monto, dec));
     setOrigenId(asiento.cuenta_origen_id);
     setDestinoId(asiento.cuenta_destino_id);
     setDescripcion(asiento.descripcion);
@@ -437,8 +440,8 @@ export function AsientosPanel({
                   </div>
                 </div>
                 <span className="shrink-0 text-sm font-semibold tabular-nums">
-                  {moneda
-                    ? formatCurrency(asiento.monto, moneda)
+                  {libro
+                    ? formatCurrencySeguro(asiento.monto, moneda, libro.moneda)
                     : String(asiento.monto)}
                 </span>
               </div>

@@ -31,8 +31,15 @@ function Fila({
 }
 
 export function AboutDialog({ abierto, onCerrar }: Props) {
-  const [version, setVersion] = useState("0.1.0");
+  // `null` mientras no llega: no inventamos una versión que no es la real.
+  const [version, setVersion] = useState<string | null>(null);
   const [identificador, setIdentificador] = useState<string>(APP.identificador);
+  const [errorEnlace, setErrorEnlace] = useState(false);
+
+  function abrirRepositorio(): void {
+    setErrorEnlace(false);
+    openUrl(APP.repositorio).catch(() => setErrorEnlace(true));
+  }
 
   useEffect(() => {
     if (!abierto) return;
@@ -110,7 +117,7 @@ export function AboutDialog({ abierto, onCerrar }: Props) {
         </p>
 
         <dl className="mt-4 space-y-2 text-sm">
-          <Fila etiqueta="Versión" valor={`v${version}`} />
+          <Fila etiqueta="Versión" valor={version ? `v${version}` : "—"} />
           <Fila etiqueta="Identificador" valor={identificador} />
           <Fila
             etiqueta="Datos"
@@ -126,7 +133,7 @@ export function AboutDialog({ abierto, onCerrar }: Props) {
 
         <button
           type="button"
-          onClick={() => void openUrl(APP.repositorio)}
+          onClick={abrirRepositorio}
           className="mt-4 inline-flex max-w-full items-center gap-2 text-sm text-emerald-700 hover:underline dark:text-emerald-300"
         >
           <ExternalLink className="h-4 w-4 shrink-0" />
@@ -134,6 +141,15 @@ export function AboutDialog({ abierto, onCerrar }: Props) {
             {APP.repositorio.replace("https://", "")}
           </span>
         </button>
+
+        {errorEnlace && (
+          <p
+            role="alert"
+            className="mt-2 text-xs text-red-600 dark:text-red-400"
+          >
+            No se pudo abrir el enlace en el navegador.
+          </p>
+        )}
 
         <div className="mt-5 flex items-center justify-between gap-3 border-t border-zinc-100 pt-3 text-xs text-zinc-500 dark:border-zinc-800">
           <span>{APP.copyright}</span>

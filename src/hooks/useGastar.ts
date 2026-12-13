@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   listarAsientos,
   listarCuentas,
@@ -28,10 +28,15 @@ export function useGastar() {
   const [saldos, setSaldos] = useState<SaldoCuenta[]>([]);
   const [flujo, setFlujo] = useState<FlujoLibro[]>([]);
   const [cargando, setCargando] = useState(true);
+  const [actualizando, setActualizando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Solo la primera carga desmonta la UI. Las recargas tras una mutación
+  // refrescan en segundo plano para no perder filtros, orden ni acordeones.
+  const cargado = useRef(false);
 
   const recargar = useCallback(async () => {
-    setCargando(true);
+    if (!cargado.current) setCargando(true);
+    setActualizando(true);
     try {
       const [m, l, c, a, s, f] = await Promise.all([
         listarMonedas(),
@@ -51,7 +56,9 @@ export function useGastar() {
     } catch (e) {
       setError(mensaje(e));
     } finally {
+      cargado.current = true;
       setCargando(false);
+      setActualizando(false);
     }
   }, []);
 
@@ -82,6 +89,7 @@ export function useGastar() {
     saldos,
     flujo,
     cargando,
+    actualizando,
     error,
     recargar,
     ejecutar,

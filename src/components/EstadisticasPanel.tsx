@@ -2,7 +2,7 @@ import { useState } from "react";
 import { BarChart3 } from "lucide-react";
 import type { Asiento, Libro, Moneda } from "../types/dominio";
 import { etiquetaMes, flujoMensual, mesFin } from "../utils/estadisticas";
-import { formatCurrency } from "../utils/formatCurrency";
+import { formatCurrencySeguro } from "../utils/formatCurrency";
 import { etiquetaCampo, input, tarjeta } from "./ui";
 
 interface Props {
@@ -102,13 +102,7 @@ export function EstadisticasPanel({
             Math.abs(fila.gastos),
           ]),
         );
-        const moneda =
-          monedas.find((m) => m.codigo === libro.moneda) ?? {
-            codigo: libro.moneda,
-            simbolo: "",
-            decimales: 2,
-            nombre_i18n: "",
-          };
+        const moneda = monedas.find((m) => m.codigo === libro.moneda);
         const hayDatos = filas.some(
           (fila) => fila.ingresos !== 0 || fila.gastos !== 0,
         );
@@ -121,7 +115,7 @@ export function EstadisticasPanel({
                 {libro.nombre}
               </h3>
               <span className="rounded-full border border-zinc-200 px-2 py-0.5 text-[11px] font-medium text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">
-                {moneda.codigo}
+                {libro.moneda}
               </span>
             </header>
 
@@ -145,7 +139,7 @@ export function EstadisticasPanel({
                           : "text-rose-600 dark:text-rose-400"
                       }`}
                     >
-                      {formatCurrency(fila.flujo, moneda)}
+                      {formatCurrencySeguro(fila.flujo, moneda, libro.moneda)}
                     </span>
                   </div>
                   <div className="mt-1 space-y-1">
@@ -157,8 +151,12 @@ export function EstadisticasPanel({
                     <Barra valor={fila.gastos} max={max} color="bg-rose-500" />
                   </div>
                   <div className="mt-1 flex justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-                    <span>Ingresos {formatCurrency(fila.ingresos, moneda)}</span>
-                    <span>Gastos {formatCurrency(fila.gastos, moneda)}</span>
+                    <span>
+                      Ingresos {formatCurrencySeguro(fila.ingresos, moneda, libro.moneda)}
+                    </span>
+                    <span>
+                      Gastos {formatCurrencySeguro(fila.gastos, moneda, libro.moneda)}
+                    </span>
                   </div>
                 </li>
               ))}

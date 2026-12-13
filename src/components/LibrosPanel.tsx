@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   Archive,
   ArchiveRestore,
@@ -36,15 +36,21 @@ export function LibrosPanel({ libros, monedas, ejecutar }: Props) {
   const [editando, setEditando] = useState<string | null>(null);
   const [nombre, setNombre] = useState("");
   const [descripcion, setDescripcion] = useState("");
-  const [moneda, setMoneda] = useState("ARS");
+  const [moneda, setMoneda] = useState(monedas[0]?.codigo ?? "");
   const [guardando, setGuardando] = useState(false);
+
+  // Las monedas llegan del backend después del primer render: si el formulario
+  // está vacío, toma la primera del catálogo en vez de asumir ARS.
+  useEffect(() => {
+    if (!moneda && monedas.length > 0) setMoneda(monedas[0].codigo);
+  }, [moneda, monedas]);
 
   function limpiar() {
     setFormularioAbierto(false);
     setEditando(null);
     setNombre("");
     setDescripcion("");
-    setMoneda("ARS");
+    setMoneda(monedas[0]?.codigo ?? "");
   }
 
   function empezarEditar(libro: Libro) {

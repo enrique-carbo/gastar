@@ -265,8 +265,9 @@ En el directorio de configuración de la app. En Linux,
 No los edites a mano.
 
 **¿Android?**  
-El APK que publica la CI es debug. Antes de actualizar, exportá un backup: una
-cambio de firma puede obligar a desinstalar.
+El APK que publica la CI es **release firmado** (no debug), para `arm64-v8a`.
+Antes de actualizar, exportá un backup: un cambio de firma puede obligar a
+desinstalar.
 
 ## 9. Límites conocidos
 

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { KeyRound } from "lucide-react";
 import { boton, etiquetaCampo, input, tarjeta } from "./ui";
 
@@ -31,6 +31,16 @@ export function DialogoClave({
   const [clave, setClave] = useState("");
   const [confirmacion, setConfirmacion] = useState("");
   const [errorLocal, setErrorLocal] = useState<string | null>(null);
+
+  // Escape cierra el diálogo, igual que en Acerca de. No se cierra mientras
+  // una operación está en curso para no cortar una escritura a mitad.
+  useEffect(() => {
+    const alPresionar = (evento: KeyboardEvent) => {
+      if (evento.key === "Escape" && !ocupado) onCancelar();
+    };
+    window.addEventListener("keydown", alPresionar);
+    return () => window.removeEventListener("keydown", alPresionar);
+  }, [ocupado, onCancelar]);
 
   function enviar(evento: FormEvent<HTMLFormElement>): void {
     evento.preventDefault();

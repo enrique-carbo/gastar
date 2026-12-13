@@ -42,7 +42,7 @@ import type {
   SaldoCuenta,
 } from "./types/dominio";
 import { TIPOS_CUENTA } from "./types/dominio";
-import { formatCurrency } from "./utils/formatCurrency";
+import { formatCurrencySeguro } from "./utils/formatCurrency";
 
 type Pestana =
   | "resumen"
@@ -208,7 +208,7 @@ function Resumen({
         {flujoVisible.map((fila) => {
           const moneda = porCodigo.get(fila.moneda);
           const formato = (n: number) =>
-            moneda ? formatCurrency(n, moneda) : String(n);
+            formatCurrencySeguro(n, moneda, fila.moneda);
           const cuentasLibro = (porLibro.get(fila.libro_id) ?? [])
             .filter((s) => !s.archived)
             .slice()

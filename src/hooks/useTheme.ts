@@ -22,6 +22,11 @@ export function aplicarTema(tema: Tema): void {
   // El tile claro contrasta sobre tema oscuro y el oscuro sobre tema claro.
   const icono = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
   if (icono) icono.href = tema === "dark" ? "/logo-n1.svg" : "/logo-n2.svg";
+  // La barra del sistema móvil debe seguir al tema, no quedar fija en verde.
+  const barra = document.querySelector<HTMLMetaElement>(
+    'meta[name="theme-color"]',
+  );
+  if (barra) barra.content = tema === "dark" ? "#18181b" : "#059669";
 }
 
 /** Aplica el tema antes del primer render y fija el estado compartido. */

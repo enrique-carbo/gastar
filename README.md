@@ -119,7 +119,7 @@ icono por defecto de Tauri.
 - **Windows:** GitHub Actions (`build.yml`, job `windows`) genera NSIS y MSI y
   los sube como artifact.
 - **Android:** GitHub Actions (`build.yml`, job `android`) genera un APK
-  **firmado** para `aarch64` (`app-universal-release.apk`). La firma usa un
+  **release firmado** para `arm64-v8a` (target `aarch64`; no es universal). La firma usa un
   keystore PKCS#12 cuyo base64 y contraseña viven en los secrets
   `ANDROID_KEY_BASE64`, `ANDROID_KEY_PASSWORD` y `ANDROID_KEY_ALIAS`. Como
   Tauri genera `gen/android` en la CI, el script

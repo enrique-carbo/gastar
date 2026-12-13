@@ -104,16 +104,16 @@ con N líneas y debe/haber.
 **Flujo de caja** = ingresos netos − gastos netos. Los ingresos son `SUM(monto)`
 de asientos con origen `ingreso` menos los que tienen destino `ingreso` (devoluciones);
 los gastos son `SUM(monto)` con destino `gasto` menos los de origen `gasto`
-(devoluciones). Así el total del encabezado coincide con el saldo de la raíz.
-Las transferencias, los movimientos de pasivo y los saldos iniciales **no**
-afectan el flujo.
+(devoluciones). El flujo acumulado mide la **variación neta de ingresos y
+gastos**; no es el saldo total del libro, porque las transferencias, los
+movimientos de pasivo y los saldos iniciales **no** afectan el flujo.
 
 ### 4.4 Esquema (resumen)
 
 - `monedas(codigo PK, simbolo, decimales, nombre_i18n)`
 - `libros(id UUID, nombre, descripcion, moneda FK→monedas, created_at, updated_at, archived)`
 - `cuentas(id UUID, libro_id FK→libros, tipo, parent_id FK→cuentas, nombre,
-   created_at, updated_at, archived)`
+   created_at, updated_at, archived, protegida)`
 - `asientos(id UUID, libro_id FK→libros, fecha, monto INTEGER positivo,
    cuenta_origen_id FK→cuentas, cuenta_destino_id FK→cuentas, descripcion,
    created_at, updated_at)`
