@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Asiento, TipoCuenta } from "../types/dominio";
+import type { Asiento, Cuenta, TipoCuenta } from "../types/dominio";
 import {
+  desglosePorCuenta,
   etiquetaMes,
   flujoMensual,
   mesActual,
@@ -124,5 +125,128 @@ describe("flujoMensual", () => {
   it("no mezcla libros", () => {
     const filas = flujoMensual(datos, OTRO, 3, "2026-11");
     expect(filas[1].ingresos).toBe(99999);
+  });
+});
+
+function cuenta(
+  id: string,
+  nombre: string,
+  tipo: TipoCuenta,
+  parent_id: string | null = null,
+): Cuenta {
+  return {
+    id,
+    libro_id: LIBRO,
+    tipo,
+    parent_id,
+    nombre,
+    created_at: "2026-01-01T00:00:00.000Z",
+    updated_at: "2026-01-01T00:00:00.000Z",
+    archived: 0,
+    protegida: 0,
+  };
+}
+
+function movimiento(
+  fecha: string,
+  monto: number,
+  origen: { id: string; nombre: string; tipo: TipoCuenta },
+  destino: { id: string; nombre: string; tipo: TipoCuenta },
+  libro_id = LIBRO,
+): Asiento {
+  return {
+    id: `${fecha}-${monto}-${origen.id}-${destino.id}`,
+    libro_id,
+    fecha,
+    monto,
+    cuenta_origen_id: origen.id,
+    origen_nombre: origen.nombre,
+    origen_tipo: origen.tipo,
+    cuenta_destino_id: destino.id,
+    destino_nombre: destino.nombre,
+    destino_tipo: destino.tipo,
+    descripcion: "",
+    created_at: "2026-01-01T00:00:00.000Z",
+    updated_at: "2026-01-01T00:00:00.000Z",
+  };
+}
+
+describe("desglosePorCuenta", () => {
+  const INGRESOS = cuenta("ing", "Ingresos", "ingreso");
+  const SUELDO = cuenta("sueldo", "Sueldo", "ingreso", "ing");
+  const EXTRA = cuenta("extra", "Extra", "ingreso", "ing");
+  const GASTOS = cuenta("gas", "Gastos", "gasto");
+  const ALIMENTOS = cuenta("alim", "Alimentos", "gasto", "gas");
+  const TRANSPORTE = cuenta("transp", "Transporte", "gasto", "gas");
+  const ACTIVOS = cuenta("act", "Activos", "activo");
+  const CAJA = cuenta("caja", "Caja", "activo", "act");
+  const CUENTAS = [
+    INGRESOS,
+    SUELDO,
+    EXTRA,
+    GASTOS,
+    ALIMENTOS,
+    TRANSPORTE,
+    ACTIVOS,
+    CAJA,
+  ];
+
+  function ref(cuenta: Cuenta) {
+    return { id: cuenta.id, nombre: cuenta.nombre, tipo: cuenta.tipo };
+  }
+
+  it("atribuye ingresos y gastos a la cuenta, con devoluciones restando", () => {
+    const datos = [
+      movimiento("2026-10-01", 100000, ref(SUELDO), ref(CAJA)),
+      movimiento("2026-10-02", 20000, ref(EXTRA), ref(CAJA)),
+      movimiento("2026-10-03", 15000, ref(CAJA), ref(ALIMENTOS)),
+      movimiento("2026-10-04", 5000, ref(CAJA), ref(TRANSPORTE)),
+      // Devolución del gasto: resta a Alimentos.
+      movimiento("2026-10-05", 3000, ref(ALIMENTOS), ref(CAJA)),
+      // Transferencia entre activos: no aparece en el desglose.
+      movimiento("2026-10-06", 4000, ref(ACTIVOS), ref(CAJA)),
+      // Otro libro: se ignora.
+      movimiento("2026-10-07", 99999, ref(SUELDO), ref(CAJA), OTRO),
+      // Fuera del rango pedido.
+      movimiento("2026-09-01", 7000, ref(SUELDO), ref(CAJA)),
+    ];
+
+    const mapa = desglosePorCuenta(datos, LIBRO, ["2026-10"], CUENTAS);
+    expect(mapa.get("2026-10")).toEqual({
+      ingresos: [
+        { cuentaId: "sueldo", nombre: "Ingresos / Sueldo", monto: 100000 },
+        { cuentaId: "extra", nombre: "Ingresos / Extra", monto: 20000 },
+      ],
+      gastos: [
+        { cuentaId: "alim", nombre: "Gastos / Alimentos", monto: 12000 },
+        { cuentaId: "transp", nombre: "Gastos / Transporte", monto: 5000 },
+      ],
+    });
+  });
+
+  it("devuelve listas vacías para meses sin movimientos", () => {
+    const mapa = desglosePorCuenta([], LIBRO, ["2026-10", "2026-11"], CUENTAS);
+    expect(mapa.get("2026-10")).toEqual({ ingresos: [], gastos: [] });
+    expect(mapa.get("2026-11")).toEqual({ ingresos: [], gastos: [] });
+  });
+
+  it("ordena por monto y limita a 5 cuentas", () => {
+    const gastos = Array.from({ length: 7 }, (_, indice) =>
+      cuenta(`g${indice}`, `Gasto ${indice}`, "gasto"),
+    );
+    const datos = gastos.map((gasto, indice) =>
+      movimiento(
+        "2026-10-01",
+        (indice + 1) * 1000,
+        ref(CAJA),
+        ref(gasto),
+      ),
+    );
+    const mapa = desglosePorCuenta(datos, LIBRO, ["2026-10"], gastos, 5);
+    const top = mapa.get("2026-10")?.gastos ?? [];
+    expect(top).toHaveLength(5);
+    expect(top.map((item) => item.monto)).toEqual([
+      7000, 6000, 5000, 4000, 3000,
+    ]);
   });
 });

@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { BarChart3 } from "lucide-react";
-import type { Asiento, Libro, Moneda } from "../types/dominio";
-import { etiquetaMes, flujoMensual, mesFin } from "../utils/estadisticas";
+import type { Asiento, Cuenta, Libro, Moneda } from "../types/dominio";
+import {
+  desglosePorCuenta,
+  etiquetaMes,
+  flujoMensual,
+  mesFin,
+  type CuentaMonto,
+} from "../utils/estadisticas";
 import { formatCurrencySeguro } from "../utils/formatCurrency";
 import { etiquetaCampo, input, tarjeta } from "./ui";
 
@@ -9,6 +15,7 @@ interface Props {
   asientos: Asiento[];
   libros: Libro[];
   monedas: Moneda[];
+  cuentas: Cuenta[];
   libroId: string;
   onCambiarLibro: (id: string) => void;
 }
@@ -33,10 +40,53 @@ function Barra({
   );
 }
 
+function ListaCuentas({
+  titulo,
+  items,
+  moneda,
+  codigo,
+}: {
+  titulo: string;
+  items: CuentaMonto[];
+  moneda: Pick<Moneda, "codigo" | "decimales"> | undefined;
+  codigo: string;
+}) {
+  return (
+    <div className="min-w-0">
+      <p className="text-[11px] font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+        {titulo}
+      </p>
+      {items.length === 0 ? (
+        <p className="mt-1 text-xs text-zinc-400">Sin movimientos.</p>
+      ) : (
+        <ul className="mt-1 space-y-1">
+          {items.map((item) => (
+            <li
+              key={item.cuentaId}
+              className="flex items-baseline justify-between gap-2 text-xs"
+            >
+              <span
+                className="min-w-0 truncate text-zinc-600 dark:text-zinc-300"
+                title={item.nombre}
+              >
+                {item.nombre}
+              </span>
+              <span className="shrink-0 tabular-nums text-zinc-700 dark:text-zinc-200">
+                {formatCurrencySeguro(item.monto, moneda, codigo)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function EstadisticasPanel({
   asientos,
   libros,
   monedas,
+  cuentas,
   libroId,
   onCambiarLibro,
 }: Props) {
@@ -95,6 +145,12 @@ export function EstadisticasPanel({
 
       {seleccionados.map((libro) => {
         const filas = flujoMensual(asientos, libro.id, rango, fin);
+        const desgloses = desglosePorCuenta(
+          asientos,
+          libro.id,
+          filas.map((fila) => fila.mes),
+          cuentas,
+        );
         const max = Math.max(
           1,
           ...filas.flatMap((fila) => [
@@ -126,40 +182,63 @@ export function EstadisticasPanel({
             )}
 
             <ul className="space-y-3">
-              {filas.map((fila) => (
-                <li key={fila.mes}>
-                  <div className="flex items-baseline justify-between gap-2 text-sm">
-                    <span className="text-zinc-500 dark:text-zinc-400">
-                      {etiquetaMes(fila.mes)}
-                    </span>
-                    <span
-                      className={`shrink-0 font-semibold tabular-nums ${
-                        fila.flujo >= 0
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-rose-600 dark:text-rose-400"
-                      }`}
-                    >
-                      {formatCurrencySeguro(fila.flujo, moneda, libro.moneda)}
-                    </span>
-                  </div>
-                  <div className="mt-1 space-y-1">
-                    <Barra
-                      valor={fila.ingresos}
-                      max={max}
-                      color="bg-emerald-500"
-                    />
-                    <Barra valor={fila.gastos} max={max} color="bg-rose-500" />
-                  </div>
-                  <div className="mt-1 flex justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-                    <span>
-                      Ingresos {formatCurrencySeguro(fila.ingresos, moneda, libro.moneda)}
-                    </span>
-                    <span>
-                      Gastos {formatCurrencySeguro(fila.gastos, moneda, libro.moneda)}
-                    </span>
-                  </div>
-                </li>
-              ))}
+              {filas.map((fila) => {
+                const desglose = desgloses.get(fila.mes);
+                const tieneDesglose =
+                  desglose !== undefined &&
+                  (desglose.ingresos.length > 0 ||
+                    desglose.gastos.length > 0);
+                return (
+                  <li key={fila.mes}>
+                    <div className="flex items-baseline justify-between gap-2 text-sm">
+                      <span className="text-zinc-500 dark:text-zinc-400">
+                        {etiquetaMes(fila.mes)}
+                      </span>
+                      <span
+                        className={`shrink-0 font-semibold tabular-nums ${
+                          fila.flujo >= 0
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400"
+                        }`}
+                      >
+                        {formatCurrencySeguro(fila.flujo, moneda, libro.moneda)}
+                      </span>
+                    </div>
+                    <div className="mt-1 space-y-1">
+                      <Barra
+                        valor={fila.ingresos}
+                        max={max}
+                        color="bg-emerald-500"
+                      />
+                      <Barra valor={fila.gastos} max={max} color="bg-rose-500" />
+                    </div>
+                    <div className="mt-1 flex justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                      <span>
+                        Ingresos {formatCurrencySeguro(fila.ingresos, moneda, libro.moneda)}
+                      </span>
+                      <span>
+                        Gastos {formatCurrencySeguro(fila.gastos, moneda, libro.moneda)}
+                      </span>
+                    </div>
+                    {tieneDesglose && desglose && (
+                      <div className="mt-2 grid gap-3 border-t border-zinc-100 pt-2 sm:grid-cols-2 dark:border-zinc-800">
+                        <ListaCuentas
+                          titulo="Ingresos por cuenta (top 5)"
+                          items={desglose.ingresos}
+                          moneda={moneda}
+                          codigo={libro.moneda}
+                        />
+                        <ListaCuentas
+                          titulo="Gastos por cuenta (top 5)"
+                          items={desglose.gastos}
+                          moneda={moneda}
+                          codigo={libro.moneda}
+                        />
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </article>
         );

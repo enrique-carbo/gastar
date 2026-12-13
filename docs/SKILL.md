@@ -136,7 +136,8 @@ La fuente de verdad del modelo es `docs/gastar.md` (decisiones) y
 - **Estadísticas mensuales:** se calculan en `src/utils/estadisticas.ts` con
   funciones puras y se testean en Vitest. La fórmula debe coincidir con la
   vista SQL `v_flujo_mensual` (migración 003). Los gráficos son SVG/CSS propios,
-  sin librerías de charts.
+  sin librerías de charts. El desglose de ingresos/gastos por cuenta (top 5)
+  vive en `desglosePorCuenta` y sigue la misma convención de devoluciones.
 
 ## Patrones obligatorios
 

@@ -1,4 +1,5 @@
-import type { Asiento } from "../types/dominio";
+import type { Asiento, Cuenta } from "../types/dominio";
+import { etiquetaCuenta } from "./cuentas";
 
 /** Mes en formato AAAA-MM. La fecha del asiento ya viene validada por SQLite. */
 export function mesDe(fecha: string): string {
@@ -86,4 +87,123 @@ export function flujoMensual(
     ...fila,
     flujo: fila.ingresos - fila.gastos,
   }));
+}
+
+export interface CuentaMonto {
+  cuentaId: string;
+  nombre: string;
+  monto: number;
+}
+
+export interface DesgloseMes {
+  ingresos: CuentaMonto[];
+  gastos: CuentaMonto[];
+}
+
+/**
+ * Desglose por cuenta de ingresos y gastos, mes a mes, para un libro.
+ *
+ * Sigue la misma convención que `flujoMensual`: un ingreso es un asiento con
+ * origen `ingreso` y una devolución es un asiento con destino `ingreso` (resta).
+ * Un gasto es un asiento con destino `gasto` y su devolución es con origen
+ * `gasto` (resta). Las transferencias entre cuentas del mismo tipo se cancelan
+ * solas. Solo se devuelven cuentas con neto positivo, ordenadas de mayor a
+ * menor, hasta `limite`.
+ */
+export function desglosePorCuenta(
+  asientos: Asiento[],
+  libroId: string,
+  meses: string[],
+  cuentas: Cuenta[],
+  limite = 5,
+): Map<string, DesgloseMes> {
+  const porId = new Map(cuentas.map((cuenta) => [cuenta.id, cuenta]));
+  function nombre(cuentaId: string, respaldo: string): string {
+    const cuenta = porId.get(cuentaId);
+    return cuenta ? etiquetaCuenta(cuenta, porId) : respaldo;
+  }
+
+  const validos = new Set(meses);
+  const acumulado = new Map<
+    string,
+    { ingresos: Map<string, CuentaMonto>; gastos: Map<string, CuentaMonto> }
+  >();
+  for (const mes of meses) {
+    acumulado.set(mes, { ingresos: new Map(), gastos: new Map() });
+  }
+
+  function sumar(
+    grupo: Map<string, CuentaMonto>,
+    cuentaId: string,
+    nombreCuenta: string,
+    monto: number,
+  ): void {
+    const actual = grupo.get(cuentaId) ?? {
+      cuentaId,
+      nombre: nombreCuenta,
+      monto: 0,
+    };
+    actual.monto += monto;
+    grupo.set(cuentaId, actual);
+  }
+
+  for (const asiento of asientos) {
+    if (asiento.libro_id !== libroId) continue;
+    const mes = mesDe(asiento.fecha);
+    if (!validos.has(mes)) continue;
+    const grupo = acumulado.get(mes);
+    if (!grupo) continue;
+
+    if (asiento.origen_tipo === "ingreso") {
+      sumar(
+        grupo.ingresos,
+        asiento.cuenta_origen_id,
+        nombre(asiento.cuenta_origen_id, asiento.origen_nombre),
+        asiento.monto,
+      );
+    }
+    if (asiento.destino_tipo === "ingreso") {
+      sumar(
+        grupo.ingresos,
+        asiento.cuenta_destino_id,
+        nombre(asiento.cuenta_destino_id, asiento.destino_nombre),
+        -asiento.monto,
+      );
+    }
+    if (asiento.destino_tipo === "gasto") {
+      sumar(
+        grupo.gastos,
+        asiento.cuenta_destino_id,
+        nombre(asiento.cuenta_destino_id, asiento.destino_nombre),
+        asiento.monto,
+      );
+    }
+    if (asiento.origen_tipo === "gasto") {
+      sumar(
+        grupo.gastos,
+        asiento.cuenta_origen_id,
+        nombre(asiento.cuenta_origen_id, asiento.origen_nombre),
+        -asiento.monto,
+      );
+    }
+  }
+
+  function top(grupo: Map<string, CuentaMonto>): CuentaMonto[] {
+    return [...grupo.values()]
+      .filter((cuenta) => cuenta.monto > 0)
+      .sort(
+        (a, b) => b.monto - a.monto || a.nombre.localeCompare(b.nombre),
+      )
+      .slice(0, limite);
+  }
+
+  const resultado = new Map<string, DesgloseMes>();
+  for (const mes of meses) {
+    const grupo = acumulado.get(mes);
+    resultado.set(mes, {
+      ingresos: grupo ? top(grupo.ingresos) : [],
+      gastos: grupo ? top(grupo.gastos) : [],
+    });
+  }
+  return resultado;
 }

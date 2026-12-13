@@ -232,6 +232,7 @@ function Aplicacion({ onBloquear }: { onBloquear: () => void }) {
                     asientos={asientos}
                     libros={libros}
                     monedas={monedas}
+                    cuentas={cuentas}
                     libroId={libroSeleccionado}
                     onCambiarLibro={setLibroSeleccionado}
                   />
