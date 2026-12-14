@@ -157,7 +157,8 @@ Campos:
 Origen y destino deben ser cuentas **distintas** del **mismo libro**. Después de
 guardar, el formulario se cierra pero el libro seleccionado se mantiene.
 
-Abajo se puede **Filtrar por cuenta** y **Ordenar por** fecha o monto, en ambos
+Abajo podés **filtrar por cuenta**, por **rango de fechas** y por **texto**
+(descripción, origen o destino), y **ordenar por** fecha o monto en ambos
 sentidos. Cada asiento de la lista tiene **Editar** y **Eliminar**.
 
 ## 4. Recetas para movimientos comunes
@@ -189,6 +190,12 @@ pasivo en vez de registrar otro gasto.
 6. Exportá un backup cifrado (sección siguiente).
 
 ## 6. Seguridad y backups
+
+### Bloqueo automático
+
+La bóveda se bloquea sola tras **5 minutos sin actividad** o **30 segundos en
+segundo plano** (salvo mientras un backup está en curso). También podés
+bloquearla a mano con **Bloquear**.
 
 ### Cambiar la contraseña maestra
 
@@ -296,8 +303,6 @@ desinstalar.
 
 ## 9. Límites conocidos
 
-- No hay auto-bloqueo por inactividad: la bóveda queda abierta hasta tocar
-  **Bloquear**. En un dispositivo compartido, bloqueala al terminar.
 - Sin partida doble real: N líneas, debe/haber y diario contable quedan fuera.
 - Sin conversión automática de moneda dentro de un libro.
 - Sin presupuestos ni reportes contables formales.

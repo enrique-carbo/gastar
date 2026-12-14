@@ -48,9 +48,8 @@ Fuera de alcance (por diseño o documentado):
 - ingeniería social y phishing;
 - vulnerabilidades en dependencias de terceros: reportalas upstream y avisanos
   para actualizar;
-- límites conocidos y documentados: sin sincronización, sin auto-bloqueo,
-  builds de escritorio sin firma digital y backups de 0.5 (AAD v2) no
-  importables en 0.4.x.
+- límites conocidos y documentados: sin sincronización, builds de escritorio
+  sin firma digital y backups de 0.5 (AAD v2) no importables en 0.4.x.
 
 Los límites conocidos no son vulnerabilidades, pero aceptamos sugerencias.
 
@@ -66,6 +65,8 @@ Los límites conocidos no son vulnerabilidades, pero aceptamos sugerencias.
 
 - La contraseña maestra y la clave derivada nunca se escriben en disco,
   `localStorage` ni logs.
+- La bóveda se auto-bloquea tras 5 minutos sin actividad o 30 segundos en
+  segundo plano (las operaciones de backup suspenden el bloqueo).
 - La base usa SQLCipher y los backups AES-256-GCM.
 - `pnpm check` corre tests de cifrado real y de backup; la CI ejecuta `verify`
   antes de los builds.

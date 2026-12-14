@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import { suspenderAutoBloqueo } from "../utils/suspension";
 
 export interface ResumenBackup {
   libros: number;
@@ -25,25 +26,37 @@ export function registrarBackup(fecha: Date = new Date()): void {
 export async function exportarBackup(
   clave: string,
 ): Promise<ResumenBackup | null> {
-  const ruta = await save({
-    title: "Exportar backup de GASTAR",
-    defaultPath: "gastar-backup.zip",
-    filters: FILTRO,
-  });
-  if (!ruta) return null;
-  return invoke<ResumenBackup>("exportar_backup", { ruta, clave });
+  // El diálogo nativo y la escritura pueden tardar: no auto-bloquear en medio.
+  const liberar = suspenderAutoBloqueo();
+  try {
+    const ruta = await save({
+      title: "Exportar backup de GASTAR",
+      defaultPath: "gastar-backup.zip",
+      filters: FILTRO,
+    });
+    if (!ruta) return null;
+    return await invoke<ResumenBackup>("exportar_backup", { ruta, clave });
+  } finally {
+    liberar();
+  }
 }
 
 /** Abre el diálogo de abrir e importa el ZIP. Devuelve null si se cancela. */
 export async function importarBackup(
   clave: string | null,
 ): Promise<ResumenBackup | null> {
-  const ruta = await open({
-    title: "Importar backup de GASTAR",
-    multiple: false,
-    directory: false,
-    filters: FILTRO,
-  });
-  if (!ruta) return null;
-  return invoke<ResumenBackup>("importar_backup", { ruta, clave });
+  // Igual que el export: la importación puede tardar y no debe auto-bloquearse.
+  const liberar = suspenderAutoBloqueo();
+  try {
+    const ruta = await open({
+      title: "Importar backup de GASTAR",
+      multiple: false,
+      directory: false,
+      filters: FILTRO,
+    });
+    if (!ruta) return null;
+    return await invoke<ResumenBackup>("importar_backup", { ruta, clave });
+  } finally {
+    liberar();
+  }
 }

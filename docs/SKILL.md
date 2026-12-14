@@ -74,8 +74,9 @@ La fuente de verdad del modelo es `docs/gastar.md` (decisiones) y
 - Los formularios **Nueva cuenta** y **Nuevo asiento** son acordeones: arrancan
   plegados y se abren automáticamente al editar. Al guardar, se cierran pero el
   libro seleccionado se mantiene.
-- El historial de asientos se puede **filtrar por cuenta** (origen o destino)
-  y **ordenar por fecha o monto**, en ambos sentidos.
+- El historial de asientos se puede **filtrar por cuenta** (origen o destino),
+  **rango de fechas** y **texto** (descripción/origen/destino), y **ordenar por
+  fecha o monto**, en ambos sentidos.
 - El formulario de asiento **nunca** pide signo ni tipo: solo libro, fecha,
   monto positivo, cuenta origen y cuenta destino.
 - El formulario muestra una **vista previa del efecto sobre el saldo** de ambas
@@ -243,6 +244,9 @@ export function formatCurrency(
 - La base se crea, migra y verifica **antes** de persistir `boveda.json`; si
   falla, se limpian la base y sus `-wal`/`-shm`. En el rekey, el rollback
   restaura la configuración anterior antes de descartar la base nueva.
+- La bóveda se auto-bloquea tras 5 minutos sin actividad o 30 segundos en
+  segundo plano. Las operaciones de backup suspenden el auto-bloqueo con
+  `suspenderAutoBloqueo` para no cortarse a mitad.
 - Derivación: Argon2id (19 MiB, 2 pasadas, 1 hilo) → 32 bytes. SQLCipher recibe
   la clave cruda con `PRAGMA key = "x'<64 hex>'"`, aplicada en cada conexión.
 - La bóveda se crea una vez (`crear_boveda`); luego se abre con `desbloquear` y

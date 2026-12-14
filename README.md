@@ -33,7 +33,9 @@ Modelo "GnuCash lite sin partida doble real":
   Argon2id se deriva la clave y se aplica `PRAGMA key` a la conexión.
 - `boveda.json` guarda solo la sal y los parámetros del KDF. La clave vive en
   memoria mientras la app está desbloqueada y nunca se escribe en disco.
-- El botón **Bloquear** cierra el pool y descarta la clave. Si se olvida la
+- El botón **Bloquear** cierra el pool y descarta la clave. La bóveda también
+  se **auto-bloquea** tras 5 minutos sin actividad o 30 segundos en segundo
+  plano (los backups suspenden el bloqueo mientras corren). Si se olvida la
   contraseña no hay recuperación: por eso el backup también se cifra.
 - **Cambio de contraseña maestra** desde **Datos → Seguridad**. La base se
   re-exporta a un archivo nuevo con `sqlcipher_export`, se verifica y recién

@@ -13,6 +13,7 @@ import {
 } from "../services/db";
 import type { Asiento, Cuenta, Libro, Moneda } from "../types/dominio";
 import { ETIQUETAS_TIPO, TIPOS_CUENTA } from "../types/dominio";
+import { filtrarAsientos } from "../utils/asientos";
 import { efectoEnSaldo, etiquetaCuenta } from "../utils/cuentas";
 import {
   aUnidadesMinimas,
@@ -67,6 +68,9 @@ export function AsientosPanel({
     accion: () => void;
   } | null>(null);
   const [filtroCuenta, setFiltroCuenta] = useState("");
+  const [desde, setDesde] = useState("");
+  const [hasta, setHasta] = useState("");
+  const [busqueda, setBusqueda] = useState("");
   const [orden, setOrden] = useState<Orden>("fecha-desc");
 
   const porId = new Map(cuentas.map((c) => [c.id, c]));
@@ -172,19 +176,25 @@ export function AsientosPanel({
     }
   }
 
+  function limpiarFiltros(): void {
+    setFiltroCuenta("");
+    setDesde("");
+    setHasta("");
+    setBusqueda("");
+  }
+
   const cuentasFiltro = cuentas
     .filter((c) => c.libro_id === libroId)
     .slice()
     .sort((a, b) => etiquetaCuentaPorId(a).localeCompare(etiquetaCuentaPorId(b)));
 
-  const visibles = asientos
-    .filter(
-      (a) =>
-        (!libroId || a.libro_id === libroId) &&
-        (!filtroCuenta ||
-          a.cuenta_origen_id === filtroCuenta ||
-          a.cuenta_destino_id === filtroCuenta),
-    )
+  const visibles = filtrarAsientos(asientos, {
+    libroId,
+    cuentaId: filtroCuenta,
+    desde,
+    hasta,
+    texto: busqueda,
+  })
     .slice()
     .sort((a, b) => {
       switch (orden) {
@@ -428,6 +438,50 @@ export function AsientosPanel({
             <option value="monto-asc">Monto (menor)</option>
           </select>
         </label>
+        <label className={etiquetaCampo}>
+          Desde
+          <input
+            type="date"
+            className={input}
+            value={desde}
+            onChange={(e) => setDesde(e.currentTarget.value)}
+          />
+        </label>
+        <label className={etiquetaCampo}>
+          Hasta
+          <input
+            type="date"
+            className={input}
+            value={hasta}
+            onChange={(e) => setHasta(e.currentTarget.value)}
+          />
+        </label>
+        <label className={`${etiquetaCampo} sm:col-span-2`}>
+          Buscar
+          <input
+            type="search"
+            className={input}
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.currentTarget.value)}
+            placeholder="Descripción, origen o destino"
+          />
+        </label>
+        {desde && hasta && desde > hasta && (
+          <p className="text-xs text-red-600 sm:col-span-2 dark:text-red-400">
+            La fecha “Desde” es posterior a “Hasta”.
+          </p>
+        )}
+        {(filtroCuenta || desde || hasta || busqueda.trim()) && (
+          <div className="sm:col-span-2">
+            <button
+              type="button"
+              className={boton.secundario}
+              onClick={limpiarFiltros}
+            >
+              Limpiar filtros
+            </button>
+          </div>
+        )}
       </div>
 
       <h2 className={tituloSeccion}>
@@ -504,8 +558,9 @@ export function AsientosPanel({
         })}
         {visibles.length === 0 && (
           <li className={`${tarjeta} text-sm text-zinc-500 dark:text-zinc-400`}>
-            Todavía no hay asientos. Registrá el primero con el formulario de
-            arriba.
+            {asientos.length === 0
+              ? "Todavía no hay asientos. Registrá el primero con el formulario de arriba."
+              : "No hay asientos que coincidan con los filtros."}
           </li>
         )}
       </ul>

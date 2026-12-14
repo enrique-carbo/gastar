@@ -22,6 +22,7 @@ import { LibrosPanel } from "./components/LibrosPanel";
 import { Resumen } from "./components/Resumen";
 import { SeguridadPanel } from "./components/SeguridadPanel";
 import { boton } from "./components/ui";
+import { useAutoBloqueo } from "./hooks/useAutoBloqueo";
 import { useGastar } from "./hooks/useGastar";
 import { useTheme } from "./hooks/useTheme";
 import { bloquear, estadoBoveda } from "./services/boveda";
@@ -79,6 +80,7 @@ function Aplicacion({ onBloquear }: { onBloquear: () => void }) {
     recargar,
     limpiarError,
   } = useGastar();
+  useAutoBloqueo(onBloquear);
   const [pestana, setPestana] = useState<Pestana>("resumen");
   const [aboutAbierto, setAboutAbierto] = useState(false);
   const [libroSeleccionado, setLibroSeleccionado] = useState("");
