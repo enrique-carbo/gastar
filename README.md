@@ -7,6 +7,9 @@ El diseño y las decisiones viven en `docs/`:
 - `docs/schema.sql` — fuente de verdad del esquema SQLite.
 - `docs/SKILL.md` — convenciones de código.
 - `docs/guia-usuario.md` — guía didáctica para usar la app.
+- `docs/identidad-marca/manual_de_marca_gastar.md` — identidad y tono de marca.
+- `SECURITY.md` — cómo reportar vulnerabilidades.
+- `CONTRIBUTING.md` — cómo contribuir.
 
 ## Estado: v0.5.0 — Fases 1–4 + endurecimiento — modelo v2
 
@@ -182,3 +185,11 @@ cd src-tauri && cargo check
 Los tests de SQL viven en `tests/esquema.test.mjs` y usan el runner nativo de
 Node (`pnpm test:sql`). Cualquier cambio al esquema debe sumar o ajustar un test
 ahí: son los que cubren las invariantes que la UI no puede garantizar.
+
+## Comunidad y licencia
+
+- **Contribuir:** ver [`CONTRIBUTING.md`](CONTRIBUTING.md).
+- **Seguridad:** reportá vulnerabilidades en privado siguiendo
+  [`SECURITY.md`](SECURITY.md). No abras issues públicos para eso.
+- **Licencia:** **GPL-3.0-only**. Copyright (c) 2026 Enrique Carbo. Ver
+  [`LICENSE`](LICENSE).

@@ -13,7 +13,8 @@ La fuente de verdad del modelo es `docs/gastar.md` (decisiones) y
 1. **Mobile-first.** Todo componente se diseña primero para ~375px de ancho.
    El escritorio se adapta; nunca al revés.
 2. **Sin dependencias nuevas sin justificación.** Antes de añadir un paquete,
-   preguntar: ¿puedo hacerlo en <50 líneas propias? Si sí, hacerlo propio.
+   preguntar: ¿puedo hacerlo en <50 líneas propias? Si sí, hacerlo propio. Si se
+   agrega, su licencia debe ser compatible con GPL-3.0-only.
 3. **TypeScript estricto.** `strict: true`. Prohibido `any`. Preferir `unknown`
    y estrechar tipos.
 4. **SQL parametrizado siempre.** Nunca concatenar strings en queries.
