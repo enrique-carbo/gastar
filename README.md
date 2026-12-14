@@ -7,7 +7,6 @@ El diseño y las decisiones viven en `docs/`:
 - `docs/schema.sql` — fuente de verdad del esquema SQLite.
 - `docs/SKILL.md` — convenciones de código.
 - `docs/guia-usuario.md` — guía didáctica para usar la app.
-- `docs/identidad-marca/manual_de_marca_gastar.md` — identidad y tono de marca.
 - `SECURITY.md` — cómo reportar vulnerabilidades.
 - `CONTRIBUTING.md` — cómo contribuir.
 
