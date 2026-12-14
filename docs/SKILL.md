@@ -289,6 +289,9 @@ export function formatCurrency(
 - Importar: validar versión, descifrar, validar monedas, ordenar cuentas
   padres-antes-que-hijos y reemplazar todo en **una transacción**. Si falla,
   rollback y la base queda intacta.
+- Antes de reemplazar, el frontend llama `previsualizar_backup` (la misma
+  validación y descifrado, **sin escribir**) y muestra fecha, versión y
+  conteos; recién con la confirmación se ejecuta `importar_backup`.
 - Las monedas del backup se insertan/actualizan (`ON CONFLICT`), así un backup
   con una moneda personalizada es portable.
 - Un backup ajeno no es confiable: el import exige sal de 16 bytes, acota los
@@ -304,7 +307,8 @@ export function formatCurrency(
   el cambio de contraseña (re-exportación, verificación y alternancia de base),
   la recuperación de `boveda.json` ante un crash, el round-trip del backup,
   AAD v1/v2, manifiesto manipulado, import sobre una base poblada, versión
-  incompatible, moneda faltante, rollback y el guard de SQL.
+  incompatible, moneda faltante, preview sin escritura, rollback y el guard de
+  SQL.
 
 ## Cómo explicar los cambios (instancia de aprendizaje)
 

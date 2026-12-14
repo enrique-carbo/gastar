@@ -429,14 +429,21 @@ pub async fn exportar(pool: &SqlitePool, clave: &str) -> Result<(Vec<u8>, Resume
     Ok((cursor.into_inner(), resumen))
 }
 
-/// Importa un backup de forma transaccional. Si algo falla, no toca la base.
-/// Acepta el formato cifrado actual y, por compatibilidad, el ZIP viejo con
-/// `data.json` en texto plano.
-pub async fn importar(
+struct BackupValidado {
+    resumen: ResumenBackup,
+    datos: DatosBackup,
+    schema_version: u32,
+    app_version: String,
+    exported_at: String,
+}
+
+/// Valida y descifra un backup sin tocar la base. Es la base del preview y
+/// del import: si algo falla, no se escribe nada.
+async fn validar_backup(
     pool: &SqlitePool,
     bytes: &[u8],
     clave: Option<&str>,
-) -> Result<ResumenBackup, Error> {
+) -> Result<BackupValidado, Error> {
     let mut zip = ZipArchive::new(Cursor::new(bytes))?;
     let manifest: Manifest = leer_json(&mut zip, ARCHIVO_MANIFEST)?;
     if manifest.schema_version != SCHEMA_VERSION {
@@ -470,6 +477,35 @@ pub async fn importar(
         }
     }
 
+    // Valida la jerarquía (padres antes que hijos, sin ciclos) sin guardarla:
+    // el import la vuelve a ordenar al escribir.
+    ordenar_cuentas(&datos.cuentas)?;
+    let resumen = ResumenBackup {
+        libros: datos.libros.len(),
+        cuentas: datos.cuentas.len(),
+        asientos: datos.asientos.len(),
+        monedas: datos.monedas.len(),
+    };
+    Ok(BackupValidado {
+        resumen,
+        datos,
+        schema_version: manifest.schema_version,
+        app_version: manifest.app_version,
+        exported_at: manifest.exported_at,
+    })
+}
+
+/// Importa un backup de forma transaccional. Si algo falla, no toca la base.
+/// Acepta el formato cifrado actual y, por compatibilidad, el ZIP viejo con
+/// `data.json` en texto plano.
+pub async fn importar(
+    pool: &SqlitePool,
+    bytes: &[u8],
+    clave: Option<&str>,
+) -> Result<ResumenBackup, Error> {
+    let BackupValidado {
+        resumen, datos, ..
+    } = validar_backup(pool, bytes, clave).await?;
     let cuentas_ordenadas = ordenar_cuentas(&datos.cuentas)?;
 
     let mut tx = pool.begin().await?;
@@ -559,12 +595,37 @@ pub async fn importar(
     }
 
     tx.commit().await?;
+    Ok(resumen)
+}
 
-    Ok(ResumenBackup {
-        libros: datos.libros.len(),
-        cuentas: datos.cuentas.len(),
-        asientos: datos.asientos.len(),
-        monedas: datos.monedas.len(),
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrevisualizacionBackup {
+    pub schema_version: u32,
+    pub app_version: String,
+    pub exported_at: String,
+    pub libros: usize,
+    pub cuentas: usize,
+    pub asientos: usize,
+    pub monedas: usize,
+}
+
+/// Descifra y valida el backup sin tocar la base. Devuelve el resumen para que
+/// el usuario confirme antes de reemplazar sus datos.
+pub async fn previsualizar(
+    pool: &SqlitePool,
+    bytes: &[u8],
+    clave: Option<&str>,
+) -> Result<PrevisualizacionBackup, Error> {
+    let validado = validar_backup(pool, bytes, clave).await?;
+    Ok(PrevisualizacionBackup {
+        schema_version: validado.schema_version,
+        app_version: validado.app_version,
+        exported_at: validado.exported_at,
+        libros: validado.resumen.libros,
+        cuentas: validado.resumen.cuentas,
+        asientos: validado.resumen.asientos,
+        monedas: validado.resumen.monedas,
     })
 }
 
@@ -824,6 +885,18 @@ pub async fn exportar_backup(
 }
 
 #[tauri::command]
+pub async fn previsualizar_backup(
+    app: AppHandle,
+    ruta: String,
+    clave: Option<String>,
+) -> Result<PrevisualizacionBackup, Error> {
+    let clave = clave.map(Zeroizing::new);
+    let bytes = leer_archivo(&app, &ruta)?;
+    let pool = obtener_pool(&app).await?;
+    previsualizar(&pool, &bytes, clave.as_deref().map(|c| c.as_str())).await
+}
+
+#[tauri::command]
 pub async fn importar_backup(
     app: AppHandle,
     ruta: String,
@@ -1050,6 +1123,58 @@ mod tests {
             .expect("leer libro");
         assert_eq!(nombre, "Casa");
         assert_eq!(saldos(&origen).await, saldos(&destino).await);
+    }
+
+    #[tokio::test]
+    async fn previsualizar_no_modifica_la_base() {
+        let (_dir_origen, origen) = pool_nueva().await;
+        sembrar(&origen).await;
+        let (bytes, _) = exportar(&origen, "clave-segura")
+            .await
+            .expect("exportar");
+
+        let (_dir_destino, destino) = pool_nueva().await;
+        let previa = previsualizar(&destino, &bytes, Some("clave-segura"))
+            .await
+            .expect("previsualizar");
+
+        assert_eq!(previa.libros, 1);
+        assert_eq!(previa.cuentas, 11);
+        assert_eq!(previa.asientos, 5);
+        assert!(previa.monedas > 0);
+        assert_eq!(previa.schema_version, SCHEMA_VERSION);
+        assert!(!previa.app_version.is_empty());
+        assert!(!previa.exported_at.is_empty());
+
+        let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM asientos")
+            .fetch_one(&destino)
+            .await
+            .expect("contar");
+        assert_eq!(total, 0, "previsualizar no debe escribir");
+    }
+
+    #[tokio::test]
+    async fn previsualizar_rechaza_clave_incorrecta_o_faltante() {
+        let (_dir_origen, origen) = pool_nueva().await;
+        sembrar(&origen).await;
+        let (bytes, _) = exportar(&origen, "clave-segura")
+            .await
+            .expect("exportar");
+
+        let (_dir_destino, destino) = pool_nueva().await;
+        assert!(matches!(
+            previsualizar(&destino, &bytes, Some("otra")).await,
+            Err(Error::ClaveIncorrecta)
+        ));
+        assert!(matches!(
+            previsualizar(&destino, &bytes, None).await,
+            Err(Error::ClaveRequerida)
+        ));
+        let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM asientos")
+            .fetch_one(&destino)
+            .await
+            .expect("contar");
+        assert_eq!(total, 0);
     }
 
     #[tokio::test]

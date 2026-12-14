@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useFocoDialogo } from "../hooks/useFocoDialogo";
 import { boton, tarjeta } from "./ui";
@@ -6,6 +7,10 @@ interface Props {
   titulo: string;
   descripcion: string;
   textoConfirmar?: string;
+  /** Contenido extra (por ejemplo, el resumen de un backup). */
+  detalle?: ReactNode;
+  error?: string | null;
+  ocupado?: boolean;
   onConfirmar: () => void;
   onCancelar: () => void;
 }
@@ -18,6 +23,9 @@ export function ConfirmarDialog({
   titulo,
   descripcion,
   textoConfirmar = "Eliminar",
+  detalle,
+  error = null,
+  ocupado = false,
   onConfirmar,
   onCancelar,
 }: Props) {
@@ -27,7 +35,9 @@ export function ConfirmarDialog({
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 sm:items-center"
       role="presentation"
-      onClick={onCancelar}
+      onClick={() => {
+        if (!ocupado) onCancelar();
+      }}
     >
       <div
         ref={ref}
@@ -55,15 +65,32 @@ export function ConfirmarDialog({
           </div>
         </div>
 
+        {detalle && <div className="mt-3">{detalle}</div>}
+
+        {error && (
+          <p
+            role="alert"
+            className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300"
+          >
+            {error}
+          </p>
+        )}
+
         <div className="mt-5 flex justify-end gap-2">
           <button
             type="button"
             className={boton.secundario}
             onClick={onCancelar}
+            disabled={ocupado}
           >
             Cancelar
           </button>
-          <button type="button" className={boton.peligro} onClick={onConfirmar}>
+          <button
+            type="button"
+            className={boton.peligro}
+            onClick={onConfirmar}
+            disabled={ocupado}
+          >
             {textoConfirmar}
           </button>
         </div>

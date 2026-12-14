@@ -230,6 +230,10 @@ transaccional: si algo falla, la base queda intacta.
 Se pide la contraseña del backup. Si es un backup antiguo sin cifrar (de 0.1.x),
 dejá el campo vacío.
 
+Después de elegir el archivo, la app muestra la **fecha de exportación**, la
+**versión** y cuántos libros, cuentas, asientos y monedas trae. Recién al
+confirmar ese resumen se reemplazan los datos.
+
 Un backup exportado por esta versión autentica también sus metadatos, así que
 **no se puede importar en versiones anteriores** (falla como contraseña
 incorrecta). Los backups viejos sí se siguen importando: actualizá los dos

@@ -12,6 +12,8 @@ import {
   importarBackup,
   leerUltimoBackup,
   registrarBackup,
+  seleccionarBackup,
+  type BackupSeleccionado,
   type ResumenBackup,
 } from "../services/backup";
 import { diasDesde, necesitaRecordatorio } from "../utils/backup";
@@ -30,6 +32,11 @@ function mensaje(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function formatearFecha(iso: string): string {
+  const fecha = new Date(iso);
+  return Number.isNaN(fecha.getTime()) ? iso : fecha.toLocaleString();
+}
+
 export function BackupPanel({ recargar, tieneDatos }: Props) {
   const [resumen, setResumen] = useState<ResumenBackup | null>(null);
   const [ultimoBackup, setUltimoBackup] = useState<string | null>(() =>
@@ -38,12 +45,19 @@ export function BackupPanel({ recargar, tieneDatos }: Props) {
   const [mensajeExito, setMensajeExito] = useState<string | null>(null);
   const [accion, setAccion] = useState<Accion | null>(null);
   const [errorDialogo, setErrorDialogo] = useState<string | null>(null);
-  const [confirmarImport, setConfirmarImport] = useState(false);
+  const [pendiente, setPendiente] = useState<
+    (BackupSeleccionado & { clave: string | null }) | null
+  >(null);
+  const [errorImportacion, setErrorImportacion] = useState<string | null>(
+    null,
+  );
   const [ocupado, setOcupado] = useState(false);
 
   function abrir(nueva: Accion): void {
     setErrorDialogo(null);
+    setErrorImportacion(null);
     setMensajeExito(null);
+    if (nueva === "importar") setPendiente(null);
     setAccion(nueva);
   }
 
@@ -66,15 +80,16 @@ export function BackupPanel({ recargar, tieneDatos }: Props) {
           setResumen(resultado);
           setMensajeExito("Backup cifrado exportado correctamente.");
         }
+        setAccion(null);
       } else {
-        const resultado = await importarBackup(clave === "" ? null : clave);
-        if (resultado) {
-          setResumen(resultado);
-          setMensajeExito("Backup importado correctamente.");
-          await recargar();
+        // Primero se elige el archivo y se valida/descifra sin escribir. El
+        // resumen se confirma antes de reemplazar los datos.
+        const elegido = await seleccionarBackup(clave === "" ? null : clave);
+        if (elegido) {
+          setPendiente({ ...elegido, clave: clave === "" ? null : clave });
+          setAccion(null);
         }
       }
-      setAccion(null);
     } catch (e) {
       setErrorDialogo(mensaje(e));
     } finally {
@@ -82,8 +97,21 @@ export function BackupPanel({ recargar, tieneDatos }: Props) {
     }
   }
 
-  function importar(): void {
-    setConfirmarImport(true);
+  async function confirmarImportacion(): Promise<void> {
+    if (!pendiente || ocupado) return;
+    setOcupado(true);
+    setErrorImportacion(null);
+    try {
+      const resultado = await importarBackup(pendiente.ruta, pendiente.clave);
+      setResumen(resultado);
+      setMensajeExito("Backup importado correctamente.");
+      setPendiente(null);
+      await recargar();
+    } catch (e) {
+      setErrorImportacion(mensaje(e));
+    } finally {
+      setOcupado(false);
+    }
   }
 
   const dias = diasDesde(ultimoBackup);
@@ -112,7 +140,7 @@ export function BackupPanel({ recargar, tieneDatos }: Props) {
           <button
             type="button"
             className={boton.peligro}
-            onClick={importar}
+            onClick={() => abrir("importar")}
           >
             <Upload className="h-4 w-4" />
             Importar backup
@@ -199,16 +227,44 @@ export function BackupPanel({ recargar, tieneDatos }: Props) {
         />
       )}
 
-      {confirmarImport && (
+      {pendiente && (
         <ConfirmarDialog
-          titulo="¿Importar este backup?"
+          titulo="Importar backup"
           descripcion="Reemplaza TODOS los datos actuales. No se puede deshacer."
-          textoConfirmar="Importar"
-          onConfirmar={() => {
-            setConfirmarImport(false);
-            abrir("importar");
+          textoConfirmar={ocupado ? "Importando…" : "Importar"}
+          ocupado={ocupado}
+          error={errorImportacion}
+          detalle={
+            <dl className="space-y-1 text-sm">
+              <div className="flex justify-between gap-3">
+                <dt className="text-zinc-500 dark:text-zinc-400">Exportado</dt>
+                <dd className="text-right font-medium">
+                  {formatearFecha(pendiente.exportedAt)}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-zinc-500 dark:text-zinc-400">Versión</dt>
+                <dd className="text-right font-medium">
+                  {pendiente.appVersion}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="shrink-0 text-zinc-500 dark:text-zinc-400">
+                  Contenido
+                </dt>
+                <dd className="text-right font-medium">
+                  {pendiente.libros} libros · {pendiente.cuentas} cuentas ·{" "}
+                  {pendiente.asientos} asientos · {pendiente.monedas} monedas
+                </dd>
+              </div>
+            </dl>
+          }
+          onConfirmar={() => void confirmarImportacion()}
+          onCancelar={() => {
+            if (ocupado) return;
+            setPendiente(null);
+            setErrorImportacion(null);
           }}
-          onCancelar={() => setConfirmarImport(false)}
         />
       )}
     </section>

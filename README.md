@@ -47,7 +47,8 @@ Modelo "GnuCash lite sin partida doble real":
   Argon2id de la contraseña que se elige al exportar. El manifiesto guarda sal,
   nonce y parámetros del KDF.
 - La importación valida el manifiesto, descifra, valida las monedas y reemplaza
-  los datos en una transacción: si algo falla, la base queda intacta. Sigue
+  los datos en una transacción: si algo falla, la base queda intacta. Antes
+  muestra un resumen (fecha, versión y conteos) y pide confirmación. Sigue
   aceptando los backups viejos con `data.json` en texto plano.
 - La lectura/escritura usa `tauri-plugin-fs` (`FsExt`): rutas normales en
   escritorio y URIs `content://` de Android (SAF) en mobile. La app ya se probó

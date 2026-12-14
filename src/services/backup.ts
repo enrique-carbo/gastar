@@ -9,6 +9,16 @@ export interface ResumenBackup {
   monedas: number;
 }
 
+export interface PrevisualizacionBackup extends ResumenBackup {
+  schemaVersion: number;
+  appVersion: string;
+  exportedAt: string;
+}
+
+export interface BackupSeleccionado extends PrevisualizacionBackup {
+  ruta: string;
+}
+
 const FILTRO = [{ name: "Backup GASTAR", extensions: ["zip"] }];
 const CLAVE_ULTIMO_BACKUP = "gastar.ultimoBackup";
 
@@ -41,11 +51,14 @@ export async function exportarBackup(
   }
 }
 
-/** Abre el diálogo de abrir e importa el ZIP. Devuelve null si se cancela. */
-export async function importarBackup(
+/**
+ * Abre el diálogo, descifra y valida el backup sin escribir, y devuelve el
+ * resumen para que el usuario confirme. Devuelve null si se cancela.
+ */
+export async function seleccionarBackup(
   clave: string | null,
-): Promise<ResumenBackup | null> {
-  // Igual que el export: la importación puede tardar y no debe auto-bloquearse.
+): Promise<BackupSeleccionado | null> {
+  // El diálogo nativo y el descifrado pueden tardar: no auto-bloquear en medio.
   const liberar = suspenderAutoBloqueo();
   try {
     const ruta = await open({
@@ -55,6 +68,23 @@ export async function importarBackup(
       filters: FILTRO,
     });
     if (!ruta) return null;
+    const previa = await invoke<PrevisualizacionBackup>(
+      "previsualizar_backup",
+      { ruta, clave },
+    );
+    return { ruta, ...previa };
+  } finally {
+    liberar();
+  }
+}
+
+/** Importa el backup ya elegido y confirmado. */
+export async function importarBackup(
+  ruta: string,
+  clave: string | null,
+): Promise<ResumenBackup> {
+  const liberar = suspenderAutoBloqueo();
+  try {
     return await invoke<ResumenBackup>("importar_backup", { ruta, clave });
   } finally {
     liberar();
