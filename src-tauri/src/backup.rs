@@ -695,6 +695,43 @@ fn ruta_archivo(ruta: &str) -> Result<FilePath, Error> {
     FilePath::from_str(ruta).map_err(|e| Error::Formato(format!("ruta inválida: {e}")))
 }
 
+/// Publica el temporal sobre el destino apartando el anterior a `.bak`.
+///
+/// En Windows renombrar sobre un archivo existente puede fallar (antivirus,
+/// archivo abierto). En vez de borrar el destino y quedarnos sin nada, se rota:
+/// destino → .bak, temporal → destino, y se borra el .bak. Si el segundo
+/// rename falla, se restaura el .bak para no perder el backup anterior.
+#[cfg(any(windows, test))]
+fn publicar_con_respaldo(
+    temporal: &std::path::Path,
+    destino: &std::path::Path,
+) -> Result<(), Error> {
+    let respaldo = destino.with_file_name(format!(
+        "{}.bak",
+        destino
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("backup")
+    ));
+    let tenia_destino = destino.exists();
+    if tenia_destino {
+        // Un .bak viejo de un intento anterior no debe impedir la rotación.
+        let _ = std::fs::remove_file(&respaldo);
+        std::fs::rename(destino, &respaldo)?;
+    }
+    if let Err(error) = std::fs::rename(temporal, destino) {
+        if tenia_destino {
+            let _ = std::fs::rename(&respaldo, destino);
+        }
+        let _ = std::fs::remove_file(temporal);
+        return Err(Error::Io(error));
+    }
+    if tenia_destino {
+        let _ = std::fs::remove_file(&respaldo);
+    }
+    Ok(())
+}
+
 /// Escribe bytes usando el plugin fs. En una ruta de filesystem escribe un
 /// archivo vecino y lo renombra: así un fallo a mitad no destruye el backup
 /// anterior. En Android (`content://`) SAF no permite renombrar desde el
@@ -725,23 +762,31 @@ fn escribir_archivo<R: tauri::Runtime>(
         let resultado = (|| -> Result<(), Error> {
             let mut archivo = app.fs().open(temporal.clone(), opciones)?;
             archivo.write_all(bytes)?;
-            archivo.flush()?;
+            // `flush()` no hace fsync: `sync_all()` asegura que el temporal
+            // llegue al disco antes de publicarlo.
+            archivo.sync_all()?;
             Ok(())
         })();
-        if resultado.is_err() {
+        if let Err(error) = resultado {
             let _ = std::fs::remove_file(&temporal);
-            return resultado;
+            return Err(error);
         }
-        // En Windows renombrar sobre un archivo existente puede fallar.
         #[cfg(windows)]
-        if destino.exists() {
-            std::fs::remove_file(destino)?;
+        {
+            if let Err(error) = publicar_con_respaldo(&temporal, destino) {
+                let _ = std::fs::remove_file(&temporal);
+                return Err(error);
+            }
+            return Ok(());
         }
-        if let Err(error) = std::fs::rename(&temporal, destino) {
-            let _ = std::fs::remove_file(&temporal);
-            return Err(Error::Io(error));
+        #[cfg(not(windows))]
+        {
+            if let Err(error) = std::fs::rename(&temporal, destino) {
+                let _ = std::fs::remove_file(&temporal);
+                return Err(Error::Io(error));
+            }
+            return Ok(());
         }
-        return Ok(());
     }
 
     let mut opciones = OpenOptions::default();
@@ -1177,6 +1222,67 @@ mod tests {
 
         std::fs::remove_file(ruta).ok();
         std::fs::remove_dir(dir).ok();
+    }
+
+    #[test]
+    fn publicar_con_respaldo_reemplaza_y_limpia_el_bak() {
+        let dir = tempfile::tempdir().expect("dir temporal");
+        let destino = dir.path().join("backup.zip");
+        let temporal = dir.path().join("backup.zip.tmp");
+        std::fs::write(&destino, b"viejo").expect("viejo");
+        std::fs::write(&temporal, b"nuevo").expect("temporal");
+
+        publicar_con_respaldo(&temporal, &destino).expect("publicar");
+
+        assert_eq!(std::fs::read(&destino).expect("leer"), b"nuevo");
+        assert!(!temporal.exists());
+        assert!(!dir.path().join("backup.zip.bak").exists());
+    }
+
+    #[test]
+    fn publicar_con_respaldo_conserva_el_anterior_si_falla() {
+        let dir = tempfile::tempdir().expect("dir temporal");
+        let destino = dir.path().join("backup.zip");
+        std::fs::write(&destino, b"viejo").expect("viejo");
+        let temporal = dir.path().join("no-existe.tmp");
+
+        let error = publicar_con_respaldo(&temporal, &destino)
+            .expect_err("el rename sin temporal debe fallar");
+
+        assert!(matches!(error, Error::Io(_)));
+        assert_eq!(std::fs::read(&destino).expect("leer"), b"viejo");
+        assert!(!dir.path().join("backup.zip.bak").exists());
+        assert!(!temporal.exists());
+    }
+
+    #[test]
+    fn publicar_con_respaldo_sin_destino_previo() {
+        let dir = tempfile::tempdir().expect("dir temporal");
+        let destino = dir.path().join("backup.zip");
+        let temporal = dir.path().join("backup.zip.tmp");
+        std::fs::write(&temporal, b"nuevo").expect("temporal");
+
+        publicar_con_respaldo(&temporal, &destino).expect("publicar");
+
+        assert_eq!(std::fs::read(&destino).expect("leer"), b"nuevo");
+        assert!(!dir.path().join("backup.zip.bak").exists());
+        assert!(!temporal.exists());
+    }
+
+    #[test]
+    fn publicar_con_respaldo_ignora_un_bak_viejo() {
+        let dir = tempfile::tempdir().expect("dir temporal");
+        let destino = dir.path().join("backup.zip");
+        let respaldo = dir.path().join("backup.zip.bak");
+        let temporal = dir.path().join("backup.zip.tmp");
+        std::fs::write(&destino, b"viejo").expect("viejo");
+        std::fs::write(&respaldo, b"bak-viejo").expect("bak");
+        std::fs::write(&temporal, b"nuevo").expect("temporal");
+
+        publicar_con_respaldo(&temporal, &destino).expect("publicar");
+
+        assert_eq!(std::fs::read(&destino).expect("leer"), b"nuevo");
+        assert!(!respaldo.exists());
     }
 
     #[tokio::test]
