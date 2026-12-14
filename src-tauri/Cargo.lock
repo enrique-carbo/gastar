@@ -1390,7 +1390,7 @@ version = "0.5.0"
 dependencies = [
  "aes-gcm",
  "argon2",
- "base64 0.22.1",
+ "base64 0.23.1",
  "libsqlite3-sys",
  "serde",
  "serde_json",
