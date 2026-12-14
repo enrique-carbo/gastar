@@ -25,7 +25,7 @@ serde_json = "1"
 # Sin default features: evita compilar sqlx-mysql (y su dependencia `rsa`)
 # cuando solo usamos SQLite. El lock puede listarlos igual; no se enlazan.
 # `migrate` es necesario para `sqlx::migrate::Migrator`.
-sqlx = { version = "0.8", default-features = false, features = ["sqlite", "runtime-tokio", "migrate"] }
+sqlx = { version = "0.9", default-features = false, features = ["sqlite", "runtime-tokio", "migrate"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
