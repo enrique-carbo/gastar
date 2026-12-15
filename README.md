@@ -10,7 +10,7 @@ El diseño y las decisiones viven en `docs/`:
 - `SECURITY.md` — cómo reportar vulnerabilidades.
 - `CONTRIBUTING.md` — cómo contribuir.
 
-## Estado: v0.5.0 — Fases 1–4 + endurecimiento — modelo v2
+## Estado: v0.6.0 — Fases 1–4 + endurecimiento — modelo v2
 
 Modelo "GnuCash lite sin partida doble real":
 
@@ -61,16 +61,22 @@ Modelo "GnuCash lite sin partida doble real":
   `localStorage` (clave `theme`).
 - Navegación responsive: barra lateral en escritorio y barra inferior en mobile.
 - Estadísticas mensuales y desglose de ingresos/gastos por cuenta (top 5).
+- Filtros de Asientos por rango de fechas y texto.
 
-**Endurecimiento (v0.5.0):**
+**Endurecimiento (v0.5.0–v0.6.0):**
 - La bóveda se crea y verifica antes de escribir `boveda.json`; el rekey
   restaura la configuración anterior antes de descartar la copia nueva.
-- Backup: export transaccional y escritura atómica en escritorio; import con
-  topes de KDF/tamaño y AAD v2 (los backups v1 se siguen importando).
+- Backup: export transaccional y escritura atómica en escritorio (en Windows
+  con `.bak` + `sync_all`); import con topes de KDF/tamaño, **preview** antes
+  de reemplazar y AAD v2 (los backups v1 se siguen importando).
+- Auto-bloqueo tras 5 min de inactividad o 30 s en segundo plano (los backups
+  lo suspenden).
 - SQL: `db_consultar` solo `SELECT`/`WITH` y `db_ejecutar` solo DML; se rechazan
   `ATTACH`, `PRAGMA`, `VACUUM`, DDL y múltiples sentencias.
 - CSP estricta en producción y `devCsp` para el HMR.
 - Flavor dev de escritorio (`pnpm tauri:dev`, identifier `ar.com.gastar.dev`).
+- CI con `verify` (`pnpm check`), Dependabot, audits y actions por SHA;
+  licencia GPL-3.0-only, `SECURITY.md` y `CONTRIBUTING.md`.
 
 La interfaz se mantiene simple: sin librería de componentes, solo utilidades de
 Tailwind y un puñado de constantes de estilo compartidas.
