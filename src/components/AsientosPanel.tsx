@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import {
   ArrowRightLeft,
   ChevronDown,
+  Download,
   Pencil,
   Plus,
   Trash2,
@@ -11,9 +12,11 @@ import {
   crearAsiento,
   eliminarAsiento,
 } from "../services/db";
+import { exportarAsientosCsv } from "../services/exportar";
 import type { Asiento, Cuenta, Libro, Moneda } from "../types/dominio";
 import { ETIQUETAS_TIPO, TIPOS_CUENTA } from "../types/dominio";
 import { filtrarAsientos } from "../utils/asientos";
+import { asientosACsv } from "../utils/csv";
 import { efectoEnSaldo, etiquetaCuenta } from "../utils/cuentas";
 import {
   aUnidadesMinimas,
@@ -34,6 +37,10 @@ import {
 } from "./ui";
 
 type Orden = "fecha-desc" | "fecha-asc" | "monto-desc" | "monto-asc";
+
+function mensaje(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
 interface Props {
   asientos: Asiento[];
@@ -72,6 +79,11 @@ export function AsientosPanel({
   const [hasta, setHasta] = useState("");
   const [busqueda, setBusqueda] = useState("");
   const [orden, setOrden] = useState<Orden>("fecha-desc");
+  const [exportando, setExportando] = useState(false);
+  const [avisoCsv, setAvisoCsv] = useState<{
+    tipo: "ok" | "error";
+    texto: string;
+  } | null>(null);
 
   const porId = new Map(cuentas.map((c) => [c.id, c]));
   const librosPorId = new Map(libros.map((l) => [l.id, l]));
@@ -214,6 +226,26 @@ export function AsientosPanel({
           );
       }
     });
+
+  async function exportarCsv(): Promise<void> {
+    if (exportando || visibles.length === 0) return;
+    setExportando(true);
+    setAvisoCsv(null);
+    try {
+      const csv = asientosACsv(visibles, libros, monedas);
+      const guardado = await exportarAsientosCsv(csv);
+      if (guardado) {
+        setAvisoCsv({
+          tipo: "ok",
+          texto: `Se exportaron ${visibles.length} asientos a CSV.`,
+        });
+      }
+    } catch (e) {
+      setAvisoCsv({ tipo: "error", texto: mensaje(e) });
+    } finally {
+      setExportando(false);
+    }
+  }
 
   return (
     <section className="space-y-6">
@@ -484,13 +516,41 @@ export function AsientosPanel({
         )}
       </div>
 
-      <h2 className={tituloSeccion}>
-        Asientos ({visibles.length}) · {libroActual?.nombre ?? "Todos"}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className={tituloSeccion}>
+          Asientos ({visibles.length}) · {libroActual?.nombre ?? "Todos"}
+        </h2>
+        <button
+          type="button"
+          className={boton.secundario}
+          onClick={() => void exportarCsv()}
+          disabled={exportando || visibles.length === 0}
+          title={
+            visibles.length === 0
+              ? "No hay asientos para exportar"
+              : "Exportar la lista filtrada a CSV"
+          }
+        >
+          <Download className="h-4 w-4" />
+          {exportando ? "Exportando…" : "Exportar CSV"}
+        </button>
+      </div>
       <p className="text-sm text-zinc-500 dark:text-zinc-400">
         El libro elegido en el formulario filtra esta lista y se mantiene al
         cambiar de pestaña.
       </p>
+      {avisoCsv && (
+        <p
+          role={avisoCsv.tipo === "error" ? "alert" : "status"}
+          className={
+            avisoCsv.tipo === "error"
+              ? "rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300"
+              : "rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+          }
+        >
+          {avisoCsv.texto}
+        </p>
+      )}
 
       <ul className="space-y-2">
         {visibles.map((asiento) => {

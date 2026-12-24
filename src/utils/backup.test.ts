@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { diasDesde, necesitaRecordatorio } from "./backup";
+import {
+  diasDesde,
+  necesitaRecordatorio,
+  nombreBackup,
+} from "./backup";
 
 describe("diasDesde", () => {
   it("devuelve null si nunca hubo backup", () => {
@@ -35,5 +39,13 @@ describe("necesitaRecordatorio", () => {
   it("respeta un umbral personalizado", () => {
     expect(necesitaRecordatorio(7, 7)).toBe(true);
     expect(necesitaRecordatorio(6, 7)).toBe(false);
+  });
+});
+
+describe("nombreBackup", () => {
+  it("incluye la fecha local en formato YYYY-MM-DD", () => {
+    expect(nombreBackup(new Date(2026, 11, 24, 12))).toBe(
+      "gastar-backup-2026-12-24.zip",
+    );
   });
 });

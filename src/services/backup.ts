@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import { nombreBackup } from "../utils/backup";
 import { suspenderAutoBloqueo } from "../utils/suspension";
 
 export interface ResumenBackup {
@@ -41,7 +42,7 @@ export async function exportarBackup(
   try {
     const ruta = await save({
       title: "Exportar backup de GASTAR",
-      defaultPath: "gastar-backup.zip",
+      defaultPath: nombreBackup(),
       filters: FILTRO,
     });
     if (!ruta) return null;

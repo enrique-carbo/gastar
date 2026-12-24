@@ -161,6 +161,12 @@ Abajo podés **filtrar por cuenta**, por **rango de fechas** y por **texto**
 (descripción, origen o destino), y **ordenar por** fecha o monto en ambos
 sentidos. Cada asiento de la lista tiene **Editar** y **Eliminar**.
 
+El botón **Exportar CSV** guarda la lista tal como la ves (respeta filtros y
+orden) con columnas `fecha`, `libro`, `moneda`, `monto`, `cuenta_origen`,
+`cuenta_destino` y `descripcion`. El monto va como número decimal con punto y
+sin símbolo para usarlo en una planilla. En Android, por la limitación conocida
+de SAF, conviene guardarlo en una carpeta local.
+
 ## 4. Recetas para movimientos comunes
 
 | Situación | Desde | Hacia | Por qué |
@@ -212,11 +218,17 @@ base “en vivo”.
 ### Exportar
 
 **Datos → Backup → Exportar backup**. Elegí una contraseña para el archivo
-(podés usar la maestra o otra distinta) y confirmala. El ZIP contiene
+(podés usar la maestra u otra distinta) y confirmala. El ZIP contiene
 `manifest.json` y `data.enc`, con libros, cuentas, asientos y monedas cifrados
-con AES-256-GCM.
+con AES-256-GCM. El nombre sugerido incluye la fecha local
+(`gastar-backup-AAAA-MM-DD.zip`).
 
 Guardá ese ZIP **fuera del dispositivo** y guardá su contraseña en otro lugar.
+
+> **Android:** guardá el backup en una **carpeta local** y subilo a Google Drive
+> (u otro servicio) manualmente. Elegir Google Drive directo en el diálogo de
+> guardado puede crear un ZIP de 0 bytes por una limitación conocida de Android.
+> La app muestra este aviso en la pestaña Backup.
 
 La pestaña muestra la fecha del **último backup** y avisa si nunca exportaste
 o si pasaron **30 días**. El recordatorio se guarda solo en este dispositivo:
@@ -244,7 +256,13 @@ dispositivos antes de mover datos del nuevo al viejo.
 
 ## 7. Actualización
 
-### Desde 0.4.1 (incluye 0.5.0)
+### Desde 0.6.0
+
+Se instala encima en escritorio y Android con la misma firma, contraseña y
+datos: no hay cambios de esquema ni del formato de backup. Exportar CSV no
+modifica la base.
+
+### Desde 0.4.1 (incluye 0.5.0 y 0.6.x)
 
 En escritorio y en Android se instala encima: desde 0.4.1 el APK usa la misma
 firma, así que no hace falta desinstalar y los datos se conservan. No hay
@@ -311,5 +329,6 @@ desinstalar.
 - Sin conversión automática de moneda dentro de un libro.
 - Sin presupuestos ni reportes contables formales.
 - Sin sync ni recuperación de contraseña.
-- Sin auto-bloqueo por inactividad: bloqueá manualmente.
+- En Android, exportar directo a Google Drive puede generar un ZIP de 0 bytes:
+  guardá primero en una carpeta local y subí el archivo manualmente.
 - Instaladores de Windows y Linux sin firma digital.

@@ -871,6 +871,20 @@ async fn obtener_pool(app: &AppHandle) -> Result<SqlitePool, Error> {
         .map_err(|_| Error::DbNoCargada)
 }
 
+/// Prepara el CSV con BOM UTF-8 para que las planillas reconozcan los acentos.
+fn bytes_csv(contenido: &str) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(3 + contenido.len());
+    bytes.extend_from_slice(b"\xEF\xBB\xBF");
+    bytes.extend_from_slice(contenido.as_bytes());
+    bytes
+}
+
+/// Escribe un CSV de asientos en la ruta elegida (mismas reglas que el backup).
+#[tauri::command]
+pub fn exportar_csv(app: AppHandle, ruta: String, contenido: String) -> Result<(), Error> {
+    escribir_archivo(&app, &ruta, &bytes_csv(&contenido))
+}
+
 #[tauri::command]
 pub async fn exportar_backup(
     app: AppHandle,
@@ -1312,6 +1326,13 @@ mod tests {
             .await
             .expect("contar");
         assert_eq!(total, 0, "un fallo no debe tocar la base");
+    }
+
+    #[test]
+    fn el_csv_lleva_bom_utf8() {
+        let bytes = bytes_csv("fecha,monto\r\n2026-12-24,15.00\r\n");
+        assert_eq!(&bytes[..3], b"\xEF\xBB\xBF");
+        assert_eq!(&bytes[3..], b"fecha,monto\r\n2026-12-24,15.00\r\n");
     }
 
     #[test]

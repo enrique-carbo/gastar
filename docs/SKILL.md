@@ -76,7 +76,9 @@ La fuente de verdad del modelo es `docs/gastar.md` (decisiones) y
   libro seleccionado se mantiene.
 - El historial de asientos se puede **filtrar por cuenta** (origen o destino),
   **rango de fechas** y **texto** (descripción/origen/destino), y **ordenar por
-  fecha o monto**, en ambos sentidos.
+  fecha o monto**, en ambos sentidos. También se puede **exportar a CSV** la
+  lista filtrada (mismo orden visible) con fecha, libro, moneda, monto decimal,
+  origen, destino y descripción.
 - El formulario de asiento **nunca** pide signo ni tipo: solo libro, fecha,
   monto positivo, cuenta origen y cuenta destino.
 - El formulario muestra una **vista previa del efecto sobre el saldo** de ambas
@@ -303,6 +305,13 @@ export function formatCurrency(
   escritorio, después de escribir el temporal con el plugin, se publica con
   `std::fs::rename` (el plugin no expone `rename`); en Android se escribe directo
   sobre `content://`, sin rename.
+- **Limitación SAF/Drive (Android):** `tauri-plugin-fs` hace `detachFd()` sobre
+  `content://` y algunos proveedores (Google Drive) registran el archivo con
+  0 bytes (issue upstream #3356). Workaround vigente: exportar a una carpeta
+  local y subir el ZIP manualmente; `BackupPanel` muestra un aviso en Android.
+  Si se implementa el fix nativo, reemplazar esa escritura por
+  `ContentResolver.openOutputStream`/`openInputStream` manteniendo el stream
+  abierto hasta el `close`.
 - Tests: `cargo test` (`pnpm test:rust`) cubre el cifrado real de SQLCipher,
   el cambio de contraseña (re-exportación, verificación y alternancia de base),
   la recuperación de `boveda.json` ante un crash, el round-trip del backup,

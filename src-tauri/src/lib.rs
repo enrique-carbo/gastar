@@ -17,6 +17,7 @@ pub fn run() {
             db::db_consultar,
             db::db_ejecutar,
             backup::exportar_backup,
+            backup::exportar_csv,
             backup::previsualizar_backup,
             backup::importar_backup
         ])

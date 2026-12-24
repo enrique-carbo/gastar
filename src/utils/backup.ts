@@ -1,5 +1,12 @@
+import { fechaHoyLocal } from "./fechas";
+
 /** Umbral para avisar que hace tiempo que no se exporta un backup. */
 export const DIAS_RECORDATORIO = 30;
+
+/** Nombre sugerido para el backup, con la fecha local del dispositivo. */
+export function nombreBackup(fecha: Date = new Date()): string {
+  return `gastar-backup-${fechaHoyLocal(fecha)}.zip`;
+}
 
 /**
  * Días completos entre la fecha ISO del último backup y `referencia`.
