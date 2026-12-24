@@ -170,9 +170,10 @@ La CI corre un job `verify` (`pnpm check`) antes de Linux/Windows/Android, y se
 dispara a mano (`workflow_dispatch`) o al pushear un tag `v*`.
 
 En cada tag, el job de release crea una release **draft** con los assets ya
-adjuntos. Mientras es draft, GitHub le da una URL `untagged-...`; hay que
-publicar ese draft, no crear otra release para el mismo tag (quedaría sin
-archivos).
+adjuntos, incluido `SHA256SUMS.txt` con el SHA-256 de cada instalador (lo genera
+`scripts/generar-sha256sums.sh`). Mientras es draft, GitHub le da una URL
+`untagged-...`; hay que publicar ese draft, no crear otra release para el mismo
+tag (quedaría sin archivos).
 
 ## Desarrollo y verificación
 
