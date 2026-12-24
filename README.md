@@ -7,10 +7,12 @@ El diseño y las decisiones viven en `docs/`:
 - `docs/schema.sql` — fuente de verdad del esquema SQLite.
 - `docs/SKILL.md` — convenciones de código.
 - `docs/guia-usuario.md` — guía didáctica para usar la app.
+- `docs/mejoras-huella-drive.md` — propuestas de desbloqueo con huella y
+  exportación a Drive.
 - `SECURITY.md` — cómo reportar vulnerabilidades.
 - `CONTRIBUTING.md` — cómo contribuir.
 
-## Estado: v0.6.0 — Fases 1–4 + endurecimiento — modelo v2
+## Estado: v0.6.1 — Fases 1–4 + endurecimiento — modelo v2
 
 Modelo "GnuCash lite sin partida doble real":
 
@@ -52,8 +54,11 @@ Modelo "GnuCash lite sin partida doble real":
   aceptando los backups viejos con `data.json` en texto plano.
 - La lectura/escritura usa `tauri-plugin-fs` (`FsExt`): rutas normales en
   escritorio y URIs `content://` de Android (SAF) en mobile. La app ya se probó
-  instalada en Android (v0.5.0 sobre v0.4.1); el flujo SAF de backup sigue siendo
-  lo que conviene verificar en dispositivo.
+  instalada en Android (v0.5.0 sobre v0.4.1). **Limitación conocida en Android:**
+  por un bug de `tauri-plugin-fs` al abrir `content://` (issue upstream #3356),
+  exportar directo a Google Drive puede dejar un ZIP de **0 bytes**. Workaround:
+  guardar en una carpeta local y subir el archivo a Drive manualmente; la app
+  muestra un aviso en Android.
 
 **Fase 3 (UI/UX):**
 - Tailwind CSS v4 (`@tailwindcss/vite`) y Lucide para iconos.
@@ -61,7 +66,8 @@ Modelo "GnuCash lite sin partida doble real":
   `localStorage` (clave `theme`).
 - Navegación responsive: barra lateral en escritorio y barra inferior en mobile.
 - Estadísticas mensuales y desglose de ingresos/gastos por cuenta (top 5).
-- Filtros de Asientos por rango de fechas y texto.
+- Filtros de Asientos por rango de fechas y texto, y exportación de la lista
+  filtrada a CSV.
 
 **Endurecimiento (v0.5.0–v0.6.0):**
 - La bóveda se crea y verifica antes de escribir `boveda.json`; el rekey
