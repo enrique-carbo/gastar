@@ -26,8 +26,8 @@ No adjuntes contraseñas maestras reales, backups reales ni claves.
 
 | Versión | Soporte |
 |---|---|
-| 0.5.x (actual) | Sí |
-| 0.4.x y anteriores | No; actualizá a la última versión |
+| 0.6.x (actual) | Sí |
+| 0.5.x y anteriores | No; actualizá a la última versión |
 
 ## Alcance
 
@@ -81,7 +81,7 @@ aplicar, se quitan del `ignore` y de esta lista.
 |---|---|---|---|
 | RUSTSEC-2026-0459 | `libsqlite3-sys` 0.30.1 | Aceptado | CVE de SQLite (memoria no inicializada al abrir un par DB+WAL manipulado). La base está cifrada con SQLCipher, el SQL pasa por una allowlist y el ataque es local. `sqlx 0.9` todavía exige `libsqlite3-sys ^0.37` y el parche pide `>=0.39`; se revisa al actualizar sqlx. |
 | RUSTSEC-2023-0071 | `rsa` 0.9.10 | No aplica | No está en el árbol compilado (`cargo tree -i rsa` no lo encuentra): viene de `sqlx-mysql`, que no se compila con las features SQLite-only. Solo queda en el lockfile como superset de features. |
-| RUSTSEC-2024-0429 | `glib` 0.18.5 | Aceptado | Unsoundness en `VariantStrIter` (posible crash por UB). Llega por Tauri/GTK y no se usa directamente; Tauri 2.13 usa gtk 0.19 (<0.20), así que aún no hay versión compatible. Se revisa al migrar a gtk-rs 0.20. |
+| RUSTSEC-2024-0429 | `glib` 0.22.11 | No aplica | Actualizado con Tauri 2.13 / gtk-rs 0.19; la versión vulnerable 0.18.5 ya no está en el árbol. |
 
 Además, `cargo audit` reporta avisos de crates **unmaintained** (`chrono`,
 `proc-macro-error`, `zbus_names`, `zvariant`, `zvariant_derive`) que llegan por
