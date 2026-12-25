@@ -1,8 +1,8 @@
-# Mejoras posibles: desbloqueo con huella y exportación a Drive
+# Mejoras posibles: huella, exportación a Drive y auto-updater
 
 Documento de propuestas, no de decisiones cerradas. Recoge el estado actual,
 las alternativas técnicas, los trade-offs y lo que falta confirmar antes de
-implementar. Aplica a GASTAR v0.6.0.
+implementar. Aplica a GASTAR v0.6.1.
 
 ## 1. Resumen
 
@@ -10,6 +10,7 @@ implementar. Aplica a GASTAR v0.6.0.
 |---|---|---|---|
 | Exportar backup directo a Google Drive (Android) | Genera un ZIP de 0 bytes; hay aviso en la UI y workaround manual | Plugin Android propio que copie `content://` con streams nativos | Media (~200–250 líneas) |
 | Desbloquear la bóveda con huella (Android) | Solo contraseña maestra | Clave de SQLCipher envuelta por Android Keystore y liberada tras `BiometricPrompt` | Media-alta (~300–400 líneas) y sensible a seguridad |
+| Actualizaciones (auto-updater) | Sin aviso ni instalación automática; las releases se descargan a mano desde GitHub | Primero un verificador manual/opt-in que avise y abra la release; después `tauri-plugin-updater` firmado en escritorio | Media en escritorio; alta para actualizar APK en Android |
 
 Ambas comparten una necesidad: **código nativo Android propio**. Si se
 implementa una primero (por ejemplo, la infraestructura mínima de un plugin
@@ -216,18 +217,118 @@ Keystore que no es exportable y exige biometría.
 
 ---
 
-## 4. Prioridad sugerida
+## 4. Actualización automática (auto-updater)
+
+### 4.1 Situación actual
+
+Hoy no hay chequeo de actualizaciones: la app es offline y no hace ninguna
+conexión de red. Las releases se publican como draft en GitHub con instaladores
+Linux/Windows y APK Android firmado (más `SHA256SUMS.txt`); el usuario se
+entera por su cuenta y descarga la nueva versión manualmente. La versión actual
+se lee con `getVersion()` y se muestra en **Acerca de**.
+
+### 4.2 Opciones
+
+1. **Verificador de versiones manual/opt-in (recomendado como primera fase).**
+   - Un botón explícito **Buscar actualizaciones** en Acerca de (o en Datos).
+   - Consulta un manifiesto estático publicado en la release
+     (`latest.json`) o la API de GitHub Releases, compara con `getVersion()` y
+     muestra “Hay una versión nueva” con un enlace que abre la página de la
+     release en el navegador.
+   - No descarga ni instala nada, no requiere claves de firma nuevas y sirve
+     igual en Linux, Windows y Android.
+   - Solo se conecta cuando el usuario lo pide: no rompe la promesa
+     offline-first ni consulta en segundo plano. Hay que habilitar el host en
+     `connect-src` de la CSP (o hacer el request desde Rust) y manejar error de
+     red, rate limit y versión inválida.
+   - Un `latest.json` propio en la release evita depender de la API de GitHub y
+     prepara el terreno para la fase 2.
+
+2. **Auto-updater real con `tauri-plugin-updater` (escritorio).**
+   - El plugin oficial de Tauri descarga e instala la actualización verificando
+     la firma del manifiesto con una clave pública embebida en `tauri.conf`.
+   - Requiere generar un par de claves, guardar la privada en los secrets de CI
+     y firmar el `latest.json` en cada release; si se pierde la clave privada
+     no se pueden publicar actualizaciones para las instalaciones existentes.
+   - Soportado en escritorio (según formato/plataforma; por ejemplo AppImage en
+     Linux y NSIS/MSI en Windows; conviene revisar la matriz vigente al
+     implementarlo). En Android el updater de Tauri no instala APKs: habría que
+     descargar el APK y pedir instalación con un plugin nativo, verificando que
+     la firma coincida y confirmando con el usuario, lo que suma bastante
+     complejidad y riesgo.
+   - La comprobación debería ser opt-in o, como mínimo, configurable, para no
+     hacer requests de red silenciosas.
+
+3. **Seguir solo con descarga manual + `SHA256SUMS.txt`.**
+   Cero red y cero mantenimiento; el usuario verifica el checksum que ya
+   publica la release. Sigue siendo válido si la prioridad es privacidad y
+   simpleza.
+
+### 4.3 Alcance de la fase 1 (verificador)
+
+- Utilidad pura para comparar versiones semver (`esVersionMasNueva`) con tests
+  en Vitest.
+- Comando/servicio que consulte el manifiesto (por ejemplo `latest.json` en la
+  última release) y devuelva versión, URL y notas; sin modificar datos ni
+  instalar nada.
+- Botón en `AboutDialog`/`AboutContenido` o en `SeguridadPanel`, con estados
+  de “buscando”, “al día”, “hay v0.x.y” y error de red.
+- Ajustar CSP `connect-src` al host necesario (o usar Rust para la request).
+- CI: publicar `latest.json` junto a los assets de la release.
+- Documentar en README, guía y `SECURITY.md` que es una consulta manual.
+
+### 4.4 Alcance de la fase 2 (solo si se justifica)
+
+- `tauri-plugin-updater` en escritorio con `pubkey` en `tauri.conf`, capability
+  `updater:default`, endpoint al `latest.json` firmado y clave privada en
+  secrets (nunca en el repo).
+- Flujo de “descargar y reiniciar” con progreso y confirmación; opción para
+  desactivar el chequeo automático.
+- En Android, como mucho, descargar el APK y abrir el instalador del sistema
+  con confirmación explícita; o dejar solo el aviso con enlace a la release.
+
+### 4.5 Verificación
+
+- Tests Vitest de comparación de versiones (incluye `0.6.10 > 0.6.9`, prefijos
+  `v`, versiones inválidas).
+- `pnpm check` y build Android/escritorio en CI.
+- Prueba manual: sin red muestra error claro; con release más nueva muestra
+  enlace; con la misma versión muestra “al día”; el flujo no se dispara solo.
+- Fase 2: probar actualización desde una release anterior real en Linux/Windows
+  y verificar que un manifiesto manipulado se rechaza por firma.
+
+### 4.6 Riesgos
+
+- **Privacidad:** cualquier chequeo de red revela IP y versión a GitHub (o al
+  host elegido); debe ser explícito y documentado, nunca silencioso por
+  defecto.
+- **Cadena de confianza:** el auto-updater depende de la clave de firma y del
+  hosting del manifiesto; una clave comprometida permite distribuir código
+  arbitrario. Los instaladores de escritorio siguen sin firma digital de SO.
+- **Android:** instalar APKs descargados requiere permisos/confirmaciones y
+  verificación de firma; el updater de Tauri no resuelve ese caso.
+- **Compatibilidad:** una actualización no debe correr migraciones destructivas
+  sin backup; el flujo debe recordar exportar backup y respetar backups AAD.
+- **CSP/red:** habilitar conexiones salientes amplía la superficie de la
+  webview; acotar a un único host y/o hacer la request desde Rust.
+
+---
+
+## 5. Prioridad sugerida
 
 1. **Primero, la exportación a Drive** si se quiere valor inmediato con menor
    sensibilidad: no cambia el modelo de cifrado y el workaround actual ya
    funciona. Además deja armada la infraestructura de plugin Android local.
 2. **Después, la huella**, con ADR y confirmación explícita de la relajación
    del principio 11.
-3. Mientras tanto, revisar el issue upstream #3356 al actualizar
+3. **Auto-updater:** implementar primero el verificador manual (fase 1); el
+   updater firmado de escritorio queda para cuando haya usuarios y se pueda
+   gestionar la clave con cuidado.
+4. Mientras tanto, revisar el issue upstream #3356 al actualizar
    `tauri-plugin-fs`: si se corrige aguas arriba, la mejora 2.1 se puede
    resolver actualizando la dependencia.
 
-## 5. Decisiones abiertas
+## 6. Decisiones abiertas
 
 - ¿Se acepta guardar la clave derivada envuelta por Keystore para habilitar la
   huella? (sí/no y redacción del nuevo principio 11)
@@ -237,3 +338,7 @@ Keystore que no es exportable y exige biometría.
   `tauri-plugin-fs`?
 - ¿Se mantiene el aviso de Android como recordatorio hasta probar el fix en al
   menos un dispositivo real?
+- Auto-updater: ¿alcanza con el verificador manual que abre la release, o se
+  quiere instalación automática firmada en escritorio?
+- ¿Chequeo de actualizaciones opt-in explícito o automático al iniciar?
+- ¿Manifiesto `latest.json` propio en la release o API de GitHub?
