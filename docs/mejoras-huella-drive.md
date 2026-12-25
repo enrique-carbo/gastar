@@ -10,7 +10,7 @@ implementar. Aplica a GASTAR v0.6.1.
 |---|---|---|---|
 | Exportar backup directo a Google Drive (Android) | Genera un ZIP de 0 bytes; hay aviso en la UI y workaround manual | Plugin Android propio que copie `content://` con streams nativos | Media (~200–250 líneas) |
 | Desbloquear la bóveda con huella (Android) | Solo contraseña maestra | Clave de SQLCipher envuelta por Android Keystore y liberada tras `BiometricPrompt` | Media-alta (~300–400 líneas) y sensible a seguridad |
-| Actualizaciones (auto-updater) | Sin aviso ni instalación automática; las releases se descargan a mano desde GitHub | Primero un verificador manual/opt-in que avise y abra la release; después `tauri-plugin-updater` firmado en escritorio | Media en escritorio; alta para actualizar APK en Android |
+| Actualizaciones (auto-updater) | Verificador manual opt-in en **Acerca de** (fase 1, sin instalación automática) | Después, `tauri-plugin-updater` firmado en escritorio | Media en escritorio; alta para actualizar APK en Android |
 
 Ambas comparten una necesidad: **código nativo Android propio**. Si se
 implementa una primero (por ejemplo, la infraestructura mínima de un plugin
@@ -221,11 +221,13 @@ Keystore que no es exportable y exige biometría.
 
 ### 4.1 Situación actual
 
-Hoy no hay chequeo de actualizaciones: la app es offline y no hace ninguna
-conexión de red. Las releases se publican como draft en GitHub con instaladores
-Linux/Windows y APK Android firmado (más `SHA256SUMS.txt`); el usuario se
-entera por su cuenta y descarga la nueva versión manualmente. La versión actual
-se lee con `getVersion()` y se muestra en **Acerca de**.
+Fase 1 implementada: **Acerca de** incluye un botón manual **Buscar
+actualizaciones** que consulta la API de GitHub Releases solo al tocarlo,
+compara con `getVersion()` y, si hay una versión nueva, muestra un enlace a la
+release. No descarga ni instala nada y no consulta al iniciar ni en segundo
+plano. La app sigue siendo offline salvo esa acción explícita; las releases se
+descargan y publican a mano en GitHub con instaladores Linux/Windows, APK
+Android firmado y `SHA256SUMS.txt`.
 
 ### 4.2 Opciones
 

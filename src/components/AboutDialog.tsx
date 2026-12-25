@@ -1,9 +1,17 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { getIdentifier, getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { Database, ExternalLink, Info, MonitorSmartphone, X } from "lucide-react";
+import {
+  Database,
+  ExternalLink,
+  Info,
+  MonitorSmartphone,
+  RefreshCw,
+  X,
+} from "lucide-react";
 import { APP } from "../config/app";
 import { useFocoDialogo } from "../hooks/useFocoDialogo";
+import { consultarActualizacion } from "../services/actualizaciones";
 import { boton, tarjeta } from "./ui";
 
 interface Props {
@@ -18,6 +26,13 @@ interface ContenidoProps {
   mostrarCabecera?: boolean;
   mostrarBotonCerrar?: boolean;
 }
+
+type EstadoActualizacion =
+  | { tipo: "inicial" }
+  | { tipo: "buscando" }
+  | { tipo: "alDia"; actual: string }
+  | { tipo: "disponible"; actual: string; version: string; url: string }
+  | { tipo: "error"; mensaje: string };
 
 function Fila({
   etiqueta,
@@ -49,10 +64,40 @@ export function AboutContenido({
   const [version, setVersion] = useState<string | null>(null);
   const [identificador, setIdentificador] = useState<string>(APP.identificador);
   const [errorEnlace, setErrorEnlace] = useState(false);
+  const [actualizacion, setActualizacion] = useState<EstadoActualizacion>({
+    tipo: "inicial",
+  });
+
+  function abrirUrlSegura(url: string): void {
+    setErrorEnlace(false);
+    openUrl(url).catch(() => setErrorEnlace(true));
+  }
 
   function abrirRepositorio(): void {
-    setErrorEnlace(false);
-    openUrl(APP.repositorio).catch(() => setErrorEnlace(true));
+    abrirUrlSegura(APP.repositorio);
+  }
+
+  async function buscarActualizaciones(): Promise<void> {
+    if (actualizacion.tipo === "buscando") return;
+    setActualizacion({ tipo: "buscando" });
+    try {
+      const resultado = await consultarActualizacion();
+      setActualizacion(
+        resultado.disponible
+          ? {
+              tipo: "disponible",
+              actual: resultado.actual,
+              version: resultado.version,
+              url: resultado.url,
+            }
+          : { tipo: "alDia", actual: resultado.actual },
+      );
+    } catch (e) {
+      setActualizacion({
+        tipo: "error",
+        mensaje: e instanceof Error ? e.message : String(e),
+      });
+    }
   }
 
   useEffect(() => {
@@ -153,6 +198,71 @@ export function AboutContenido({
           No se pudo abrir el enlace en el navegador.
         </p>
       )}
+
+      <div className="mt-5 space-y-2 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-sm font-medium">Actualizaciones</p>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              Consulta GitHub solo cuando tocás el botón.
+            </p>
+          </div>
+          <button
+            type="button"
+            className={boton.secundario}
+            onClick={() => void buscarActualizaciones()}
+            disabled={actualizacion.tipo === "buscando"}
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${
+                actualizacion.tipo === "buscando" ? "animate-spin" : ""
+              }`}
+            />
+            {actualizacion.tipo === "buscando"
+              ? "Buscando…"
+              : "Buscar actualizaciones"}
+          </button>
+        </div>
+
+        {actualizacion.tipo === "alDia" && (
+          <p
+            role="status"
+            aria-live="polite"
+            className="text-xs text-emerald-700 dark:text-emerald-300"
+          >
+            Estás en la última versión (v{actualizacion.actual}).
+          </p>
+        )}
+        {actualizacion.tipo === "disponible" && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+          >
+            <p>
+              Hay una versión nueva:{" "}
+              <strong>v{actualizacion.version}</strong> (tenés v
+              {actualizacion.actual}).
+            </p>
+            <button
+              type="button"
+              onClick={() => abrirUrlSegura(actualizacion.url)}
+              className="mt-1 inline-flex items-center gap-1 font-medium underline"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              Abrir release
+            </button>
+          </div>
+        )}
+        {actualizacion.tipo === "error" && (
+          <p
+            role="alert"
+            className="text-xs text-red-600 dark:text-red-400"
+          >
+            {actualizacion.mensaje}
+          </p>
+        )}
+      </div>
 
       <div className="mt-5 flex items-center justify-between gap-3 border-t border-zinc-100 pt-3 text-xs text-zinc-500 dark:border-zinc-800">
         <span>{APP.copyright}</span>

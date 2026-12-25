@@ -260,6 +260,14 @@ dispositivos antes de mover datos del nuevo al viejo.
 
 ## 7. Actualización
 
+### Buscar actualizaciones
+
+En **Acerca de** hay un botón **Buscar actualizaciones**. Solo se conecta a
+GitHub cuando lo tocás (no consulta al iniciar ni en segundo plano), compara la
+última release con la versión instalada y, si hay una nueva, muestra el número
+de versión y un enlace **Abrir release**. No descarga ni instala nada: la
+instalación sigue siendo manual.
+
 ### Desde 0.6.1
 
 Se instala encima en escritorio y Android con la misma firma, contraseña y

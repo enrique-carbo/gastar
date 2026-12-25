@@ -63,6 +63,9 @@ Los límites conocidos no son vulnerabilidades, pero aceptamos sugerencias.
 
 ## Prácticas del proyecto
 
+- **Red:** la única conexión saliente es la consulta manual de actualizaciones
+  desde **Acerca de** (`GET` a `api.github.com`); no se hace al iniciar ni en
+  segundo plano y no envía datos de la bóveda.
 - La contraseña maestra y la clave derivada nunca se escriben en disco,
   `localStorage` ni logs.
 - La bóveda se auto-bloquea tras 5 minutos sin actividad o 30 segundos en

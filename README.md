@@ -82,6 +82,8 @@ Modelo "GnuCash lite sin partida doble real":
 - SQL: `db_consultar` solo `SELECT`/`WITH` y `db_ejecutar` solo DML; se rechazan
   `ATTACH`, `PRAGMA`, `VACUUM`, DDL y múltiples sentencias.
 - CSP estricta en producción y `devCsp` para el HMR.
+- Verificador manual de actualizaciones en **Acerca de**: consulta GitHub solo
+  al tocar **Buscar actualizaciones** y abre la release; no descarga ni instala.
 - Flavor dev de escritorio (`pnpm tauri:dev`, identifier `ar.com.gastar.dev`).
 - CI con `verify` (`pnpm check`), Dependabot, audits y actions por SHA;
   licencia GPL-3.0-only, `SECURITY.md` y `CONTRIBUTING.md`.
@@ -150,8 +152,10 @@ icono por defecto de Tauri.
 - **Windows:** GitHub Actions (`build.yml`, job `windows`) genera NSIS y MSI y
   los sube como artifact.
 - **Android:** GitHub Actions (`build.yml`, job `android`) genera un APK
-  **release firmado** para `arm64-v8a` (target `aarch64`), publicado como
-  `app-universal-release.apk` (formato universal, una sola ABI). La firma usa un
+  **release firmado** para `arm64-v8a` (target `aarch64`), renombrado y
+  publicado como `gastar-<versión>-arm64.apk` (un solo APK universal para esa
+  ABI). El nombre final se arma en el job antes de subir el artifact, así
+  `SHA256SUMS.txt` incluye el archivo renombrado. La firma usa un
   keystore PKCS#12 cuyo base64 y contraseña viven en los secrets
   `ANDROID_KEY_BASE64`, `ANDROID_KEY_PASSWORD` y `ANDROID_KEY_ALIAS`. Como
   Tauri genera `gen/android` en la CI, el script

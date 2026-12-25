@@ -103,6 +103,12 @@ La fuente de verdad del modelo es `docs/gastar.md` (decisiones) y
   stack y repositorio; en mobile el mismo contenido (`AboutContenido`) se
   muestra embebido en el drawer. La versión se lee con `getVersion()` de
   `@tauri-apps/api/app`; no hardcodearla.
+- **Actualizaciones (fase 1):** `Acerca de` tiene un botón manual **Buscar
+  actualizaciones** que consulta `https://api.github.com/repos/.../releases/latest`
+  solo al tocarlo, compara con `esVersionMasNueva` (`src/utils/version.ts`) y
+  abre la release si hay una versión nueva. No descarga ni instala nada y no
+  consulta al iniciar; el único host extra en `connect-src` de la CSP es
+  `https://api.github.com`.
 - El dashboard muestra **flujo de caja** y **saldos por cuenta**. No se presenta
   un "balance contable" ni patrimonio neto como cifra exacta.
 - Las raíces sembradas (`protegida = 1`) se resaltan en Cuentas y en el Resumen
