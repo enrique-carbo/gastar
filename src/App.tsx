@@ -1,70 +1,25 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  ArrowLeftRight,
-  BarChart3,
-  BookOpen,
-  Database,
-  Info,
-  LayoutDashboard,
-  Lock,
-  Moon,
-  Sun,
-  Wallet,
-  type LucideIcon,
-} from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Info, Lock, Menu, Plus } from "lucide-react";
 import { AboutDialog } from "./components/AboutDialog";
 import { Bloqueo } from "./components/Bloqueo";
 import { AsientosPanel } from "./components/AsientosPanel";
 import { BackupPanel } from "./components/BackupPanel";
+import { BotonTema } from "./components/BotonTema";
 import { CuentasPanel } from "./components/CuentasPanel";
 import { EstadisticasPanel } from "./components/EstadisticasPanel";
 import { LibrosPanel } from "./components/LibrosPanel";
+import { MenuMovil } from "./components/MenuMovil";
 import { Resumen } from "./components/Resumen";
 import { SeguridadPanel } from "./components/SeguridadPanel";
 import { boton } from "./components/ui";
+import {
+  PESTANAS,
+  PESTANAS_INFERIORES,
+  type Pestana,
+} from "./config/navegacion";
 import { useAutoBloqueo } from "./hooks/useAutoBloqueo";
 import { useGastar } from "./hooks/useGastar";
-import { useTheme } from "./hooks/useTheme";
 import { bloquear, estadoBoveda } from "./services/boveda";
-
-type Pestana =
-  | "resumen"
-  | "estadisticas"
-  | "libros"
-  | "cuentas"
-  | "asientos"
-  | "datos";
-
-interface PestanaInfo {
-  id: Pestana;
-  texto: string;
-  icono: LucideIcon;
-}
-
-const PESTANAS: PestanaInfo[] = [
-  { id: "resumen", texto: "Resumen", icono: LayoutDashboard },
-  { id: "estadisticas", texto: "Estadísticas", icono: BarChart3 },
-  { id: "libros", texto: "Libros", icono: BookOpen },
-  { id: "cuentas", texto: "Cuentas", icono: Wallet },
-  { id: "asientos", texto: "Asientos", icono: ArrowLeftRight },
-  { id: "datos", texto: "Datos", icono: Database },
-];
-
-function BotonTema() {
-  const { tema, alternar } = useTheme();
-  const Icono = tema === "dark" ? Sun : Moon;
-  return (
-    <button
-      type="button"
-      className={boton.icono}
-      onClick={alternar}
-      aria-label={tema === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
-      title={tema === "dark" ? "Tema claro" : "Tema oscuro"}
-    >
-      <Icono className="h-4 w-4" />
-    </button>
-  );
-}
 
 function Aplicacion({ onBloquear }: { onBloquear: () => void }) {
   const {
@@ -83,8 +38,23 @@ function Aplicacion({ onBloquear }: { onBloquear: () => void }) {
   useAutoBloqueo(onBloquear);
   const [pestana, setPestana] = useState<Pestana>("resumen");
   const [aboutAbierto, setAboutAbierto] = useState(false);
+  const [menuAbierto, setMenuAbierto] = useState(false);
+  const [nuevoAsientoSolicitado, setNuevoAsientoSolicitado] = useState(false);
   const [libroSeleccionado, setLibroSeleccionado] = useState("");
   const inicializadoLibro = useRef(false);
+  const atenderNuevoAsiento = useCallback(
+    () => setNuevoAsientoSolicitado(false),
+    [],
+  );
+
+  function cerrarMenu(): void {
+    setMenuAbierto(false);
+  }
+
+  function abrirNuevoAsiento(): void {
+    setNuevoAsientoSolicitado(true);
+    setPestana("asientos");
+  }
 
   useEffect(() => {
     if (cargando) return;
@@ -161,33 +131,32 @@ function Aplicacion({ onBloquear }: { onBloquear: () => void }) {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="cabecera-movil flex items-center justify-between border-b border-zinc-200 px-4 pb-3 dark:border-zinc-800 md:hidden">
+          <header className="cabecera-movil flex items-center gap-3 border-b border-zinc-200 px-4 pb-3 dark:border-zinc-800 md:hidden">
+            <button
+              type="button"
+              className={boton.icono}
+              onClick={() => setMenuAbierto(true)}
+              aria-label="Abrir menú"
+              aria-expanded={menuAbierto}
+              aria-controls="menu-movil"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
             <div>
               <h1 className="text-xl font-bold tracking-[0.18em]">GASTAR</h1>
               <p className="text-[11px] text-zinc-500">
                 Claridad mental, sin fricción.
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                className={boton.icono}
-                onClick={onBloquear}
-                aria-label="Bloquear"
-                title="Bloquear"
-              >
-                <Lock className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                className={boton.icono}
-                onClick={() => setAboutAbierto(true)}
-                aria-label="Acerca de"
-              >
-                <Info className="h-4 w-4" />
-              </button>
-              <BotonTema />
-            </div>
+            <button
+              type="button"
+              className={`${boton.icono} ml-auto border-emerald-600 text-emerald-600 dark:border-emerald-500 dark:text-emerald-400`}
+              onClick={abrirNuevoAsiento}
+              aria-label="Nuevo asiento"
+              title="Nuevo asiento"
+            >
+              <Plus className="h-5 w-5" />
+            </button>
           </header>
 
           {error && (
@@ -264,6 +233,8 @@ function Aplicacion({ onBloquear }: { onBloquear: () => void }) {
                     libroId={libroSeleccionado}
                     onCambiarLibro={setLibroSeleccionado}
                     ejecutar={ejecutar}
+                    nuevoAsientoSolicitado={nuevoAsientoSolicitado}
+                    onNuevoAsientoAbierto={atenderNuevoAsiento}
                   />
                 )}
                 {pestana === "datos" && (
@@ -282,10 +253,10 @@ function Aplicacion({ onBloquear }: { onBloquear: () => void }) {
       </div>
 
       <nav
-        className="barra-inferior fixed inset-x-0 bottom-0 z-20 grid grid-cols-6 border-t border-zinc-200 bg-white/95 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95 md:hidden"
+        className="barra-inferior fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-zinc-200 bg-white/95 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95 md:hidden"
         aria-label="Secciones"
       >
-        {PESTANAS.map(({ id, texto, icono: Icono }) => {
+        {PESTANAS_INFERIORES.map(({ id, texto, icono: Icono }) => {
           const activa = pestana === id;
           return (
             <button
@@ -305,6 +276,16 @@ function Aplicacion({ onBloquear }: { onBloquear: () => void }) {
           );
         })}
       </nav>
+
+      {menuAbierto && (
+        <MenuMovil
+          pestana={pestana}
+          secciones={PESTANAS}
+          onSeleccionar={setPestana}
+          onCerrar={cerrarMenu}
+          onBloquear={onBloquear}
+        />
+      )}
 
       <AboutDialog
         abierto={aboutAbierto}

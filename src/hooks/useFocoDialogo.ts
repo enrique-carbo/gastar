@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
+import { onBackButtonPress } from "@tauri-apps/api/app";
 
 const ENFOCABLES =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -66,6 +67,31 @@ export function useFocoDialogo<T extends HTMLElement>(
     return () => {
       contenedor.removeEventListener("keydown", alPresionar);
       if (anterior && document.contains(anterior)) anterior.focus();
+    };
+  }, [activo]);
+
+  // En Android, el botón/gesto Atrás también cierra el diálogo activo. Al
+  // registrar el handler se toma el control del back; al desregistrarlo se
+  // restaura el comportamiento por defecto del sistema.
+  useEffect(() => {
+    if (!activo) return;
+    let vivo = true;
+    let quitar: (() => Promise<void>) | null = null;
+
+    onBackButtonPress(() => {
+      escape.current?.();
+    })
+      .then((listener) => {
+        if (vivo) quitar = () => listener.unregister();
+        else void listener.unregister();
+      })
+      .catch(() => {
+        // En escritorio/navegador no hay botón Atrás: queda solo Escape.
+      });
+
+    return () => {
+      vivo = false;
+      if (quitar) void quitar();
     };
   }, [activo]);
 

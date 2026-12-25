@@ -87,11 +87,21 @@ La fuente de verdad del modelo es `docs/gastar.md` (decisiones) y
 - El **libro seleccionado** vive en `App` y se comparte entre Resumen, Cuentas y
   Asientos. Cambiar de pestaña o guardar un asiento no lo resetea: filtra el
   resumen y la lista de asientos, y define dónde se crean las cuentas.
-- **Safe areas:** en mobile, la barra inferior y el header usan
+- **Safe areas:** en mobile, la barra inferior, el header y el drawer usan
   `env(safe-area-inset-*)` (clases `barra-inferior`, `cabecera-movil`,
-  `contenido-movil`) y `viewport-fit=cover`. Sin eso Android tapa la nav.
+  `drawer-movil`, `contenido-movil`) y `viewport-fit=cover`. Sin eso Android
+  tapa la nav o el menú.
+- **Navegación mobile:** la barra inferior muestra solo **Resumen, Libros,
+  Cuentas y Asientos**. El resto (**Estadísticas, Datos, Acerca de**), más
+  Bloquear y el tema, vive en el drawer lateral que abre el botón hamburguesa
+  del header. El botón **+** a la derecha del header es un atajo a **Nuevo
+  asiento**: cambia a Asientos y abre el acordeón limpio. El drawer atrapa el
+  foco, cierra con Escape o tocando el fondo y devuelve el foco al botón que lo
+  abrió (`useFocoDialogo`). Ese hook también registra `onBackButtonPress` en
+  Android para que el botón Atrás cierre el drawer o el diálogo activo.
 - El modal **Acerca de** (`AboutDialog`) muestra nombre, versión, identificador,
-  stack y repositorio. La versión se lee con `getVersion()` de
+  stack y repositorio; en mobile el mismo contenido (`AboutContenido`) se
+  muestra embebido en el drawer. La versión se lee con `getVersion()` de
   `@tauri-apps/api/app`; no hardcodearla.
 - El dashboard muestra **flujo de caja** y **saldos por cuenta**. No se presenta
   un "balance contable" ni patrimonio neto como cifra exacta.
@@ -222,7 +232,8 @@ export function formatCurrency(
 ### Tema claro/oscuro
 
 - Estado compartido con `useTheme` (`useSyncExternalStore`), no un `useState`
-  por componente: hay un toggle en el sidebar y otro en el header mobile.
+  por componente: hay un toggle en el sidebar de escritorio y otro en el drawer
+  mobile.
 - La clase `dark` va en `<html>`; persistir en `localStorage` con clave `theme`.
 - Aplicar el tema en `main.tsx` antes del primer render (`inicializarTema`) para
   evitar el flash.

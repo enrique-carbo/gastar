@@ -20,9 +20,9 @@ Al abrir la app por primera vez vas a ver **Crear contraseña maestra**.
 > volver a entrar. Guardala en un gestor de contraseñas y exportá backups.
 
 En los arranques siguientes la app pide la contraseña (**Desbloquear bóveda**).
-El botón **Bloquear** (barra lateral en escritorio, icono en el header en
-mobile) cierra la base y descarta la clave de la memoria. Sirve cuando vas a
-dejar la app abierta y no querés que quede desbloqueada.
+El botón **Bloquear** (barra lateral en escritorio, menú hamburguesa en mobile)
+cierra la base y descarta la clave de la memoria. Sirve cuando vas a dejar la
+app abierta y no querés que quede desbloqueada.
 
 El botón de tema claro/oscuro está al lado de **Bloquear**.
 
@@ -76,8 +76,12 @@ plata y fue a parar a la caja de ahorros.
 
 ## 3. Las pantallas
 
-GASTAR tiene seis pestañas: **Resumen, Estadísticas, Libros, Cuentas, Asientos
-y Datos**.
+GASTAR tiene seis secciones: **Resumen, Estadísticas, Libros, Cuentas,
+Asientos y Datos**. En escritorio se acceden desde la barra lateral; en mobile,
+la barra inferior muestra **Resumen, Libros, Cuentas y Asientos**, y el menú
+hamburguesa (arriba a la izquierda) abre el resto: **Estadísticas, Datos,
+Acerca de**, Bloquear y el tema. El botón **+** de arriba a la derecha es un
+atajo para crear un **Nuevo asiento** desde cualquier sección.
 
 ### Resumen
 

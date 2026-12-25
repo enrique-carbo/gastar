@@ -11,6 +11,14 @@ interface Props {
   onCerrar: () => void;
 }
 
+interface ContenidoProps {
+  /** Obligatorio solo si se muestra la cabecera o el botón de cierre. */
+  onCerrar?: () => void;
+  /** En el drawer la cabecera la aporta el propio menú. */
+  mostrarCabecera?: boolean;
+  mostrarBotonCerrar?: boolean;
+}
+
 function Fila({
   etiqueta,
   valor,
@@ -31,12 +39,16 @@ function Fila({
   );
 }
 
-export function AboutDialog({ abierto, onCerrar }: Props) {
+/** Contenido de Acerca de, reutilizable en el modal de escritorio y en el drawer mobile. */
+export function AboutContenido({
+  onCerrar,
+  mostrarCabecera = true,
+  mostrarBotonCerrar = true,
+}: ContenidoProps) {
   // `null` mientras no llega: no inventamos una versión que no es la real.
   const [version, setVersion] = useState<string | null>(null);
   const [identificador, setIdentificador] = useState<string>(APP.identificador);
   const [errorEnlace, setErrorEnlace] = useState(false);
-  const ref = useFocoDialogo<HTMLDivElement>(abierto, onCerrar);
 
   function abrirRepositorio(): void {
     setErrorEnlace(false);
@@ -44,7 +56,6 @@ export function AboutDialog({ abierto, onCerrar }: Props) {
   }
 
   useEffect(() => {
-    if (!abierto) return;
     let cancelado = false;
 
     getVersion()
@@ -68,24 +79,11 @@ export function AboutDialog({ abierto, onCerrar }: Props) {
     return () => {
       cancelado = true;
     };
-  }, [abierto]);
-
-  if (!abierto) return null;
+  }, []);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 sm:items-center"
-      role="presentation"
-      onClick={onCerrar}
-    >
-      <div
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="about-titulo"
-        className={`${tarjeta} w-full max-w-md`}
-        onClick={(evento) => evento.stopPropagation()}
-      >
+    <>
+      {mostrarCabecera && (
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-600 text-white">
@@ -100,61 +98,94 @@ export function AboutDialog({ abierto, onCerrar }: Props) {
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            className={boton.icono}
-            onClick={onCerrar}
-            aria-label="Cerrar"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          {onCerrar && (
+            <button
+              type="button"
+              className={boton.icono}
+              onClick={onCerrar}
+              aria-label="Cerrar"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
+      )}
 
-        <p className="mt-4 text-sm text-zinc-600 dark:text-zinc-300">
-          {APP.descripcion}
-        </p>
+      <p
+        className={`text-sm text-zinc-600 dark:text-zinc-300 ${
+          mostrarCabecera ? "mt-4" : ""
+        }`}
+      >
+        {APP.descripcion}
+      </p>
 
-        <dl className="mt-4 space-y-2 text-sm">
-          <Fila etiqueta="Versión" valor={version ? `v${version}` : "—"} />
-          <Fila etiqueta="Identificador" valor={identificador} />
-          <Fila
-            etiqueta="Datos"
-            valor="SQLite local (sin nube)"
-            icono={<Database className="h-3.5 w-3.5 text-zinc-400" />}
-          />
-          <Fila
-            etiqueta="Stack"
-            valor="Tauri 2 · React · TypeScript"
-            icono={<MonitorSmartphone className="h-3.5 w-3.5 text-zinc-400" />}
-          />
-        </dl>
+      <dl className="mt-4 space-y-2 text-sm">
+        <Fila etiqueta="Versión" valor={version ? `v${version}` : "—"} />
+        <Fila etiqueta="Identificador" valor={identificador} />
+        <Fila
+          etiqueta="Datos"
+          valor="SQLite local (sin nube)"
+          icono={<Database className="h-3.5 w-3.5 text-zinc-400" />}
+        />
+        <Fila
+          etiqueta="Stack"
+          valor="Tauri 2 · React · TypeScript"
+          icono={<MonitorSmartphone className="h-3.5 w-3.5 text-zinc-400" />}
+        />
+      </dl>
 
-        <button
-          type="button"
-          onClick={abrirRepositorio}
-          className="mt-4 inline-flex max-w-full items-center gap-2 text-sm text-emerald-700 hover:underline dark:text-emerald-300"
+      <button
+        type="button"
+        onClick={abrirRepositorio}
+        className="mt-4 inline-flex max-w-full items-center gap-2 text-sm text-emerald-700 hover:underline dark:text-emerald-300"
+      >
+        <ExternalLink className="h-4 w-4 shrink-0" />
+        <span className="truncate">
+          {APP.repositorio.replace("https://", "")}
+        </span>
+      </button>
+
+      {errorEnlace && (
+        <p
+          role="alert"
+          className="mt-2 text-xs text-red-600 dark:text-red-400"
         >
-          <ExternalLink className="h-4 w-4 shrink-0" />
-          <span className="truncate">
-            {APP.repositorio.replace("https://", "")}
-          </span>
-        </button>
+          No se pudo abrir el enlace en el navegador.
+        </p>
+      )}
 
-        {errorEnlace && (
-          <p
-            role="alert"
-            className="mt-2 text-xs text-red-600 dark:text-red-400"
-          >
-            No se pudo abrir el enlace en el navegador.
-          </p>
-        )}
-
-        <div className="mt-5 flex items-center justify-between gap-3 border-t border-zinc-100 pt-3 text-xs text-zinc-500 dark:border-zinc-800">
-          <span>{APP.copyright}</span>
+      <div className="mt-5 flex items-center justify-between gap-3 border-t border-zinc-100 pt-3 text-xs text-zinc-500 dark:border-zinc-800">
+        <span>{APP.copyright}</span>
+        {mostrarBotonCerrar && onCerrar && (
           <button type="button" className={boton.secundario} onClick={onCerrar}>
             Cerrar
           </button>
-        </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+export function AboutDialog({ abierto, onCerrar }: Props) {
+  const ref = useFocoDialogo<HTMLDivElement>(abierto, onCerrar);
+
+  if (!abierto) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      role="presentation"
+      onClick={onCerrar}
+    >
+      <div
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="about-titulo"
+        className={`${tarjeta} w-full max-w-md`}
+        onClick={(evento) => evento.stopPropagation()}
+      >
+        <AboutContenido onCerrar={onCerrar} />
       </div>
     </div>
   );

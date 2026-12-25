@@ -7,8 +7,8 @@ El diseño y las decisiones viven en `docs/`:
 - `docs/schema.sql` — fuente de verdad del esquema SQLite.
 - `docs/SKILL.md` — convenciones de código.
 - `docs/guia-usuario.md` — guía didáctica para usar la app.
-- `docs/mejoras-huella-drive.md` — propuestas de desbloqueo con huella y
-  exportación a Drive.
+- `docs/mejoras-huella-drive.md` — propuestas de desbloqueo con huella,
+  exportación a Drive y auto-updater.
 - `SECURITY.md` — cómo reportar vulnerabilidades.
 - `CONTRIBUTING.md` — cómo contribuir.
 
@@ -64,7 +64,9 @@ Modelo "GnuCash lite sin partida doble real":
 - Tailwind CSS v4 (`@tailwindcss/vite`) y Lucide para iconos.
 - Tema claro/oscuro con clase `dark` en `<html>`, persistido en
   `localStorage` (clave `theme`).
-- Navegación responsive: barra lateral en escritorio y barra inferior en mobile.
+- Navegación responsive: barra lateral en escritorio; en mobile, barra
+  inferior con Resumen/Libros/Cuentas/Asientos y drawer lateral (hamburguesa)
+  con el resto de secciones, Bloquear, Acerca de y tema.
 - Estadísticas mensuales y desglose de ingresos/gastos por cuenta (top 5).
 - Filtros de Asientos por rango de fechas y texto, y exportación de la lista
   filtrada a CSV.

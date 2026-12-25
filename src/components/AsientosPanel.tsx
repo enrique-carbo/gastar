@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   ArrowRightLeft,
   ChevronDown,
@@ -50,6 +50,8 @@ interface Props {
   libroId: string;
   onCambiarLibro: (id: string) => void;
   ejecutar: (accion: () => Promise<unknown>) => Promise<boolean>;
+  nuevoAsientoSolicitado: boolean;
+  onNuevoAsientoAbierto: () => void;
 }
 
 export function AsientosPanel({
@@ -60,6 +62,8 @@ export function AsientosPanel({
   libroId,
   onCambiarLibro,
   ejecutar,
+  nuevoAsientoSolicitado,
+  onNuevoAsientoAbierto,
 }: Props) {
   const [formularioAbierto, setFormularioAbierto] = useState(false);
   const [editando, setEditando] = useState<string | null>(null);
@@ -141,7 +145,7 @@ export function AsientosPanel({
     });
   }
 
-  function limpiar() {
+  const limpiar = useCallback(() => {
     setFormularioAbierto(false);
     setEditando(null);
     setFecha(fechaHoyLocal());
@@ -149,7 +153,18 @@ export function AsientosPanel({
     setOrigenId("");
     setDestinoId("");
     setDescripcion("");
-  }
+  }, []);
+
+  useEffect(() => {
+    if (!nuevoAsientoSolicitado) return;
+    limpiar();
+    setFormularioAbierto(true);
+    const reducido = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    window.scrollTo({ top: 0, behavior: reducido ? "auto" : "smooth" });
+    onNuevoAsientoAbierto();
+  }, [nuevoAsientoSolicitado, limpiar, onNuevoAsientoAbierto]);
 
   function empezarEditar(asiento: Asiento) {
     const libro = librosPorId.get(asiento.libro_id);
