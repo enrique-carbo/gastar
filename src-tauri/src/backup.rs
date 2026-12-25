@@ -45,6 +45,7 @@ pub enum Error {
     BaseDatos(#[from] crate::db::Error),
     #[error("no se pudo leer o escribir el archivo: {0}")]
     Io(#[from] std::io::Error),
+    #[cfg(target_os = "android")]
     #[error("no se pudo completar la copia SAF en Android: {0}")]
     Saf(String),
     #[error("backup inválido: {0}")]
@@ -63,6 +64,8 @@ pub enum Error {
     ClaveIncorrecta,
     #[error("backup cifrado inválido: {0}")]
     Cifrado(String),
+    #[error("no se pudo copiar el archivo: {0}")]
+    Tauri(#[from] tauri::Error),
     #[error(transparent)]
     Sqlx(#[from] sqlx::Error),
     #[error(transparent)]

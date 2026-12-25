@@ -1,6 +1,7 @@
 //! Plugin mínimo para copiar archivos entre la cache privada y URIs
 //! `content://` (SAF) en Android sin perder el cierre del `ParcelFileDescriptor`.
 
+#[cfg(target_os = "android")]
 use serde::{Deserialize, Serialize};
 use tauri::{
     plugin::{Builder, TauriPlugin},
