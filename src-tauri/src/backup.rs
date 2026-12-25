@@ -45,6 +45,8 @@ pub enum Error {
     BaseDatos(#[from] crate::db::Error),
     #[error("no se pudo leer o escribir el archivo: {0}")]
     Io(#[from] std::io::Error),
+    #[error("no se pudo completar la copia SAF en Android: {0}")]
+    Saf(String),
     #[error("backup inválido: {0}")]
     Formato(String),
     #[error("versión de esquema incompatible: {0} (esta app soporta {1})")]
@@ -793,10 +795,25 @@ fn publicar_con_respaldo(
     Ok(())
 }
 
+/// Temporal único en la cache privada de la app para intermediar con SAF.
+#[cfg(target_os = "android")]
+fn temporal_en_cache<R: tauri::Runtime>(
+    app: &AppHandle<R>,
+    prefijo: &str,
+) -> Result<std::path::PathBuf, Error> {
+    let dir = app.path().app_cache_dir()?;
+    std::fs::create_dir_all(&dir)?;
+    let marca = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    Ok(dir.join(format!("{prefijo}-{}-{marca}.tmp", std::process::id())))
+}
+
 /// Escribe bytes usando el plugin fs. En una ruta de filesystem escribe un
 /// archivo vecino y lo renombra: así un fallo a mitad no destruye el backup
-/// anterior. En Android (`content://`) SAF no permite renombrar desde el
-/// plugin, así que se escribe directamente sobre el destino.
+/// anterior. En Android (`content://`) se copia con el plugin SAF propio para
+/// que el `ParcelFileDescriptor` del proveedor se cierre recién al terminar.
 fn escribir_archivo<R: tauri::Runtime>(
     app: &AppHandle<R>,
     ruta: &str,
@@ -850,6 +867,31 @@ fn escribir_archivo<R: tauri::Runtime>(
         }
     }
 
+    #[cfg(target_os = "android")]
+    {
+        if path.as_path().is_none() {
+            let temporal = temporal_en_cache(app, "gastar-export")?;
+            let resultado = (|| -> Result<(), Error> {
+                std::fs::write(&temporal, bytes)?;
+                let copiados = gastar_saf::copiar_archivo_a_uri(
+                    app,
+                    &temporal.to_string_lossy(),
+                    ruta,
+                )
+                .map_err(Error::Saf)?;
+                if copiados != bytes.len() as u64 {
+                    return Err(Error::Formato(format!(
+                        "la copia al destino quedó incompleta ({copiados} de {} bytes)",
+                        bytes.len()
+                    )));
+                }
+                Ok(())
+            })();
+            let _ = std::fs::remove_file(&temporal);
+            return resultado;
+        }
+    }
+
     let mut opciones = OpenOptions::default();
     opciones.read(false).write(true).create(true).truncate(true);
     let mut archivo = app.fs().open(path, opciones)?;
@@ -857,9 +899,29 @@ fn escribir_archivo<R: tauri::Runtime>(
     Ok(())
 }
 
-/// Lee bytes usando el plugin fs, con soporte de `content://` en Android.
+/// Lee bytes con soporte de `content://` en Android.
 fn leer_archivo<R: tauri::Runtime>(app: &AppHandle<R>, ruta: &str) -> Result<Vec<u8>, Error> {
-    Ok(app.fs().read(ruta_archivo(ruta)?)?)
+    let path = ruta_archivo(ruta)?;
+
+    #[cfg(target_os = "android")]
+    {
+        if path.as_path().is_none() {
+            let temporal = temporal_en_cache(app, "gastar-import")?;
+            let resultado = (|| -> Result<Vec<u8>, Error> {
+                gastar_saf::copiar_uri_a_archivo(
+                    app,
+                    ruta,
+                    &temporal.to_string_lossy(),
+                )
+                .map_err(Error::Saf)?;
+                Ok(std::fs::read(&temporal)?)
+            })();
+            let _ = std::fs::remove_file(&temporal);
+            return resultado;
+        }
+    }
+
+    Ok(app.fs().read(path)?)
 }
 
 async fn obtener_pool(app: &AppHandle) -> Result<SqlitePool, Error> {
@@ -881,7 +943,7 @@ fn bytes_csv(contenido: &str) -> Vec<u8> {
 
 /// Escribe un CSV de asientos en la ruta elegida (mismas reglas que el backup).
 #[tauri::command]
-pub fn exportar_csv(app: AppHandle, ruta: String, contenido: String) -> Result<(), Error> {
+pub async fn exportar_csv(app: AppHandle, ruta: String, contenido: String) -> Result<(), Error> {
     escribir_archivo(&app, &ruta, &bytes_csv(&contenido))
 }
 

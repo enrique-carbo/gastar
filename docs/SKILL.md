@@ -316,19 +316,20 @@ export function formatCurrency(
 - Un backup ajeno no es confiable: el import exige sal de 16 bytes, acota los
   parámetros de Argon2id (`m_cost` ≤ 64 MiB, `t_cost` ≤ 4, `p_cost` ≤ 8) y
   rechaza entradas descomprimidas de más de 50 MB antes de derivar.
-- El archivo se lee/escribe con `tauri-plugin-fs` (`FsExt`), que resuelve
-  `content://` de Android (SAF) además de rutas normales. **No usar `std::fs`**
-  para leer o escribir archivos elegidos por el usuario. Excepción acotada: en
-  escritorio, después de escribir el temporal con el plugin, se publica con
-  `std::fs::rename` (el plugin no expone `rename`); en Android se escribe directo
-  sobre `content://`, sin rename.
-- **Limitación SAF/Drive (Android):** `tauri-plugin-fs` hace `detachFd()` sobre
-  `content://` y algunos proveedores (Google Drive) registran el archivo con
-  0 bytes (issue upstream #3356). Workaround vigente: exportar a una carpeta
-  local y subir el ZIP manualmente; `BackupPanel` muestra un aviso en Android.
-  Si se implementa el fix nativo, reemplazar esa escritura por
-  `ContentResolver.openOutputStream`/`openInputStream` manteniendo el stream
-  abierto hasta el `close`.
+- El archivo se lee/escribe con `tauri-plugin-fs` (`FsExt`) para rutas
+  normales. **No usar `std::fs`** para leer o escribir archivos elegidos por el
+  usuario. Excepción acotada: en escritorio, después de escribir el temporal
+  con el plugin, se publica con `std::fs::rename` (el plugin no expone
+  `rename`).
+- **Android `content://` (SAF):** no se usa `tauri-plugin-fs` porque hace
+  `detachFd()` y los proveedores como Google Drive registran 0 bytes (issue
+  upstream #3356). El plugin local `gastar-saf` (`src-tauri/plugins/saf`)
+  expone copias nativas con `ContentResolver.openOutputStream(uri, "wt")` /
+  `openInputStream(uri)` manteniendo el stream vivo hasta el `close`.
+  `backup.rs` escribe/lee un temporal en `app_cache_dir()`, verifica la
+  cantidad de bytes al exportar y borra el temporal siempre. El plugin no
+  expone comandos a la webview: solo lo llama Rust. El aviso de Android en
+  `BackupPanel` se quita recién cuando el fix se verifique en dispositivo.
 - Tests: `cargo test` (`pnpm test:rust`) cubre el cifrado real de SQLCipher,
   el cambio de contraseña (re-exportación, verificación y alternancia de base),
   la recuperación de `boveda.json` ante un crash, el round-trip del backup,

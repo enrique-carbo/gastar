@@ -1302,6 +1302,7 @@ dependencies = [
  "aes-gcm",
  "argon2",
  "base64 0.22.1",
+ "gastar-saf",
  "libsqlite3-sys",
  "serde",
  "serde_json",
@@ -1316,6 +1317,15 @@ dependencies = [
  "tokio",
  "zeroize",
  "zip",
+]
+
+[[package]]
+name = "gastar-saf"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
 ]
 
 [[package]]

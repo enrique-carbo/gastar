@@ -8,7 +8,7 @@ implementar. Aplica a GASTAR v0.6.1.
 
 | Mejora | Estado actual | Propuesta recomendada | Complejidad |
 |---|---|---|---|
-| Exportar backup directo a Google Drive (Android) | Genera un ZIP de 0 bytes; hay aviso en la UI y workaround manual | Plugin Android propio que copie `content://` con streams nativos | Media (~200–250 líneas) |
+| Exportar backup directo a Google Drive (Android) | Plugin local `gastar-saf` implementado; pendiente de probar en dispositivo | Reemplazar el camino `content://` de `tauri-plugin-fs` por streams nativos (hecho en `src-tauri/plugins/saf`) | Media (~200–250 líneas) |
 | Desbloquear la bóveda con huella (Android) | Solo contraseña maestra | Clave de SQLCipher envuelta por Android Keystore y liberada tras `BiometricPrompt` | Media-alta (~300–400 líneas) y sensible a seguridad |
 | Actualizaciones (auto-updater) | Verificador manual opt-in en **Acerca de** (fase 1, sin instalación automática) | Después, `tauri-plugin-updater` firmado en escritorio | Media en escritorio; alta para actualizar APK en Android |
 
@@ -35,9 +35,11 @@ de cierre antes de que Rust escriba y registra el documento con 0 bytes.
   Downloads a veces solo se ve 0 bytes en el selector).
 - La lectura desde `content://` (previsualizar/importar un backup guardado en
   Drive) usa el mismo mecanismo y conviene arreglarla en el mismo cambio.
-- **Estado actual (workaround C):** exportar a una carpeta local funciona; la
-  pestaña Backup muestra un aviso en Android y la guía indica subir el ZIP
-  manualmente. No se tocó la lógica de escritura.
+- **Estado actual:** el fix se implementó con un plugin Android local
+  (`gastar-saf`): exportar/importar usa un temporal en cache + streams nativos.
+  Falta probarlo en dispositivo para quitar el aviso de Android en Backup. El
+  workaround manual (carpeta local + subir el ZIP) sigue siendo el fallback
+  documentado mientras tanto.
 
 ### 2.2 Opciones
 

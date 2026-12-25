@@ -7,6 +7,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .plugin(gastar_saf::init())
         .manage(std::sync::Arc::new(db::BaseDatos::default()))
         .invoke_handler(tauri::generate_handler![
             db::estado_boveda,
