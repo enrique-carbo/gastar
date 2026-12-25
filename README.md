@@ -14,7 +14,7 @@ El diseño y las decisiones viven en `docs/`:
 - `SECURITY.md` — cómo reportar vulnerabilidades.
 - `CONTRIBUTING.md` — cómo contribuir.
 
-## Estado: v0.6.2 — Fases 1–4 + endurecimiento — modelo v2
+## Estado: v0.6.3 — Fases 1–4 + endurecimiento — modelo v2
 
 Modelo "GnuCash lite sin partida doble real":
 

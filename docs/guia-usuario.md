@@ -268,6 +268,14 @@ GitHub cuando lo tocás (no consulta al iniciar ni en segundo plano), compara la
 de versión y un enlace **Abrir release**. No descarga ni instala nada: la
 instalación sigue siendo manual.
 
+### Desde 0.6.2
+
+Se instala encima en escritorio y Android con la misma firma, contraseña y
+datos: no hay cambios de esquema ni del formato de backup. Incluye el puente
+SAF nativo para exportar/importar backups en Android, el verificador manual de
+actualizaciones en **Acerca de**, la identidad visual actualizada y el APK
+renombrado `gastar-<versión>-arm64.apk`.
+
 ### Desde 0.6.1
 
 Se instala encima en escritorio y Android con la misma firma, contraseña y
