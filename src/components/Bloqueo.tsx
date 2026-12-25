@@ -46,11 +46,11 @@ export function Bloqueo({ modo, onDesbloqueado }: Props) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4 py-10 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+    <div className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10 text-content">
       <div className="w-full max-w-sm space-y-6">
         <header className="text-center">
           <p className="text-3xl font-bold tracking-[0.18em]">GASTAR</p>
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-1 text-xs text-muted">
             Claridad mental, sin fricción.
           </p>
         </header>
@@ -58,16 +58,16 @@ export function Bloqueo({ modo, onDesbloqueado }: Props) {
         <form className={`${tarjeta} space-y-4`} onSubmit={(e) => void enviar(e)}>
           <div className="flex items-center gap-2">
             {esCreacion ? (
-              <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+              <ShieldCheck className="h-5 w-5 text-brand" />
             ) : (
-              <Lock className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+              <Lock className="h-5 w-5 text-brand" />
             )}
             <h1 className="text-base font-semibold">
               {esCreacion ? "Crear contraseña maestra" : "Desbloquear bóveda"}
             </h1>
           </div>
 
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">
+          <p className="text-sm text-muted">
             {esCreacion
               ? "La base de datos se cifra con esta contraseña. No se guarda en disco."
               : "Ingresá tu contraseña maestra para abrir los datos cifrados."}

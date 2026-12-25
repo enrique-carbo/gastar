@@ -74,12 +74,12 @@ function Aplicacion({ onBloquear }: { onBloquear: () => void }) {
   }, [libros, cargando, libroSeleccionado]);
 
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+    <div className="min-h-screen bg-canvas text-content">
       <div className="mx-auto flex min-h-screen max-w-6xl">
-        <aside className="hidden w-60 shrink-0 flex-col border-r border-zinc-200 px-4 py-6 dark:border-zinc-800 md:sticky md:top-0 md:flex md:h-screen">
+        <aside className="hidden w-60 shrink-0 flex-col border-r border-edge px-4 py-6 md:sticky md:top-0 md:flex md:h-screen">
           <div className="mb-8">
             <h1 className="text-2xl font-bold tracking-[0.18em]">GASTAR</h1>
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="mt-1 text-xs text-muted">
               Claridad mental, sin fricción.
             </p>
           </div>
@@ -95,8 +95,8 @@ function Aplicacion({ onBloquear }: { onBloquear: () => void }) {
                   aria-current={activa ? "page" : undefined}
                   className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${
                     activa
-                      ? "bg-emerald-600 text-white"
-                      : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                      ? "bg-brand text-on-brand"
+                      : "text-muted hover:bg-hover hover:text-content"
                   }`}
                 >
                   <Icono className="h-4 w-4" />
@@ -110,7 +110,7 @@ function Aplicacion({ onBloquear }: { onBloquear: () => void }) {
             <button
               type="button"
               onClick={onBloquear}
-              className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-zinc-600 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-muted transition hover:bg-hover hover:text-content"
             >
               <Lock className="h-4 w-4" />
               Bloquear
@@ -118,20 +118,20 @@ function Aplicacion({ onBloquear }: { onBloquear: () => void }) {
             <button
               type="button"
               onClick={() => setAboutAbierto(true)}
-              className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-zinc-600 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-muted transition hover:bg-hover hover:text-content"
             >
               <Info className="h-4 w-4" />
               Acerca de
             </button>
-            <div className="flex items-center justify-between rounded-xl border border-zinc-200 p-2 dark:border-zinc-800">
-              <span className="text-xs text-zinc-500">Tema</span>
+            <div className="flex items-center justify-between rounded-xl border border-edge p-2">
+              <span className="text-xs text-muted">Tema</span>
               <BotonTema />
             </div>
           </div>
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="cabecera-movil flex items-center gap-3 border-b border-zinc-200 px-4 pb-3 dark:border-zinc-800 md:hidden">
+          <header className="cabecera-movil flex items-center gap-3 border-b border-edge px-4 pb-3 md:hidden">
             <button
               type="button"
               className={boton.icono}
@@ -144,13 +144,13 @@ function Aplicacion({ onBloquear }: { onBloquear: () => void }) {
             </button>
             <div>
               <h1 className="text-xl font-bold tracking-[0.18em]">GASTAR</h1>
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-[11px] text-muted">
                 Claridad mental, sin fricción.
               </p>
             </div>
             <button
               type="button"
-              className={`${boton.icono} ml-auto border-emerald-600 text-emerald-600 dark:border-emerald-500 dark:text-emerald-400`}
+              className={`${boton.icono} ml-auto border-brand text-brand`}
               onClick={abrirNuevoAsiento}
               aria-label="Nuevo asiento"
               title="Nuevo asiento"
@@ -181,7 +181,7 @@ function Aplicacion({ onBloquear }: { onBloquear: () => void }) {
               <p
                 role="status"
                 aria-live="polite"
-                className="text-sm text-zinc-500"
+                className="text-sm text-muted"
               >
                 Cargando datos…
               </p>
@@ -253,7 +253,7 @@ function Aplicacion({ onBloquear }: { onBloquear: () => void }) {
       </div>
 
       <nav
-        className="barra-inferior fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-zinc-200 bg-white/95 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95 md:hidden"
+        className="barra-inferior fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-edge bg-surface/95 backdrop-blur md:hidden"
         aria-label="Secciones"
       >
         {PESTANAS_INFERIORES.map(({ id, texto, icono: Icono }) => {
@@ -266,8 +266,8 @@ function Aplicacion({ onBloquear }: { onBloquear: () => void }) {
               aria-current={activa ? "page" : undefined}
               className={`flex flex-col items-center gap-1 py-2 text-[10px] font-medium transition ${
                 activa
-                  ? "text-emerald-600 dark:text-emerald-400"
-                  : "text-zinc-500 dark:text-zinc-400"
+                  ? "text-brand"
+                  : "text-muted"
               }`}
             >
               <Icono className="h-5 w-5" />
@@ -303,7 +303,7 @@ function mensaje(error: unknown): string {
 
 function PantallaEstado({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4 text-sm text-zinc-500 dark:bg-zinc-950 dark:text-zinc-400">
+    <div className="flex min-h-screen items-center justify-center bg-canvas px-4 text-sm text-muted">
       {children}
     </div>
   );

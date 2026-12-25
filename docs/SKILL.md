@@ -51,9 +51,11 @@ La fuente de verdad del modelo es `docs/gastar.md` (decisiones) y
   constantes de `src/components/ui.ts` (`tarjeta`, `input`, `boton`, `etiqueta`,
   `colorTipo`) en vez de repetir clases largas.
 - Iconos con **Lucide** (`lucide-react`); no usar emojis como iconos.
-- Iconos de la app: fuentes en `public/logo-n1.svg` (tile claro, tema oscuro)
-  y `public/logo-n2.svg` (tile oscuro, tema claro), sin la G. El favicon sigue
-  al tema; los iconos del SO se generan desde `logo-n2` con `pnpm icons`.
+- Iconos de la app: fuentes canónicas en `docs/marca/logo-light.svg` y
+  `docs/marca/logo-dark.svg` (copiadas a `public/` con el mismo nombre), sin la
+  G. `logo-light` es el tile claro para tema oscuro; `logo-dark` es el tile
+  oscuro para tema claro y la matriz de los iconos del SO. El favicon sigue al
+  tema; los iconos del SO se generan desde `logo-dark` con `pnpm icons`.
   En Android debe correr **después** de `pnpm tauri android init`, porque
   Tauri escribe en `gen/android/.../res` solo si el proyecto ya existe.
 - Firma Android: el job compila en release (es el default de
@@ -244,6 +246,12 @@ export function formatCurrency(
 - Aplicar el tema en `main.tsx` antes del primer render (`inicializarTema`) para
   evitar el flash.
 - Tailwind v4 usa la variante custom `dark` definida en `src/index.css`.
+- **Colores de marca:** los tokens viven en `src/index.css` (paleta y tokens de
+  `docs/marca/manual_de_marca_gastar.md`). Usar las utilidades de tokens
+  (`bg-canvas`, `bg-surface`, `bg-hover`, `border-edge`, `text-content`,
+  `text-muted`, `bg-brand`, `text-on-brand`, `text-income`, `text-expense`,
+  etc.) en código nuevo; no hardcodear hex ni sumar clases `zinc`/`emerald`
+  sueltas. `theme-color` y `useTheme.ts` siguen la paleta de marca.
 
 ### Agregar una migración
 

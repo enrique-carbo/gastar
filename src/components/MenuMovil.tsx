@@ -62,7 +62,7 @@ export function MenuMovil({
         role="dialog"
         aria-modal="true"
         aria-label={aboutAbierto ? "Acerca de" : "Menú"}
-        className="drawer-movil absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col overflow-y-auto border-r border-zinc-200 bg-white px-4 shadow-xl dark:border-zinc-800 dark:bg-zinc-900"
+        className="drawer-movil absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col overflow-y-auto border-r border-edge bg-surface px-4 shadow-xl"
       >
         {aboutAbierto ? (
           <>
@@ -88,7 +88,7 @@ export function MenuMovil({
             <div className="mb-6 flex items-start justify-between gap-3">
               <div>
                 <p className="text-2xl font-bold tracking-[0.18em]">GASTAR</p>
-                <p className="mt-1 text-xs text-zinc-500">
+                <p className="mt-1 text-xs text-muted">
                   Claridad mental, sin fricción.
                 </p>
               </div>
@@ -116,8 +116,8 @@ export function MenuMovil({
                     aria-current={activa ? "page" : undefined}
                     className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${
                       activa
-                        ? "bg-emerald-600 text-white"
-                        : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                        ? "bg-brand text-on-brand"
+                        : "text-muted hover:bg-hover hover:text-content"
                     }`}
                   >
                     <Icono className="h-4 w-4" />
@@ -127,14 +127,14 @@ export function MenuMovil({
               })}
             </nav>
 
-            <div className="mt-6 space-y-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+            <div className="mt-6 space-y-2 border-t border-edge pt-4">
               <button
                 type="button"
                 onClick={() => {
                   onCerrar();
                   onBloquear();
                 }}
-                className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-zinc-600 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted transition hover:bg-hover hover:text-content"
               >
                 <Lock className="h-4 w-4" />
                 Bloquear
@@ -143,13 +143,13 @@ export function MenuMovil({
                 ref={aboutRef}
                 type="button"
                 onClick={() => setAboutAbierto(true)}
-                className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-zinc-600 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted transition hover:bg-hover hover:text-content"
               >
                 <Info className="h-4 w-4" />
                 Acerca de
               </button>
-              <div className="flex items-center justify-between rounded-xl border border-zinc-200 p-2 dark:border-zinc-800">
-                <span className="text-xs text-zinc-500">Tema</span>
+              <div className="flex items-center justify-between rounded-xl border border-edge p-2">
+                <span className="text-xs text-muted">Tema</span>
                 <BotonTema />
               </div>
             </div>

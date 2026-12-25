@@ -45,8 +45,8 @@ function Fila({
 }) {
   return (
     <div className="flex items-start justify-between gap-3">
-      <dt className="shrink-0 text-zinc-500 dark:text-zinc-400">{etiqueta}</dt>
-      <dd className="flex items-center gap-1.5 text-right font-medium text-zinc-800 dark:text-zinc-100">
+      <dt className="shrink-0 text-muted">{etiqueta}</dt>
+      <dd className="flex items-center gap-1.5 text-right font-medium text-content">
         {icono}
         <span>{valor}</span>
       </dd>
@@ -138,7 +138,7 @@ export function AboutContenido({
               <h2 id="about-titulo" className="text-lg font-semibold">
                 {APP.nombre}
               </h2>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              <p className="text-xs text-muted">
                 Acerca de la aplicación
               </p>
             </div>
@@ -157,9 +157,7 @@ export function AboutContenido({
       )}
 
       <p
-        className={`text-sm text-zinc-600 dark:text-zinc-300 ${
-          mostrarCabecera ? "mt-4" : ""
-        }`}
+        className={`text-sm text-muted ${mostrarCabecera ? "mt-4" : ""}`}
       >
         {APP.descripcion}
       </p>
@@ -182,7 +180,7 @@ export function AboutContenido({
       <button
         type="button"
         onClick={abrirRepositorio}
-        className="mt-4 inline-flex max-w-full items-center gap-2 text-sm text-emerald-700 hover:underline dark:text-emerald-300"
+        className="mt-4 inline-flex max-w-full items-center gap-2 text-sm text-brand hover:underline"
       >
         <ExternalLink className="h-4 w-4 shrink-0" />
         <span className="truncate">
@@ -199,11 +197,11 @@ export function AboutContenido({
         </p>
       )}
 
-      <div className="mt-5 space-y-2 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+      <div className="mt-5 space-y-2 border-t border-edge pt-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-sm font-medium">Actualizaciones</p>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="text-xs text-muted">
               Consulta GitHub solo cuando tocás el botón.
             </p>
           </div>
@@ -264,7 +262,7 @@ export function AboutContenido({
         )}
       </div>
 
-      <div className="mt-5 flex items-center justify-between gap-3 border-t border-zinc-100 pt-3 text-xs text-zinc-500 dark:border-zinc-800">
+      <div className="mt-5 flex items-center justify-between gap-3 border-t border-edge pt-3 text-xs text-muted">
         <span>{APP.copyright}</span>
         {mostrarBotonCerrar && onCerrar && (
           <button type="button" className={boton.secundario} onClick={onCerrar}>

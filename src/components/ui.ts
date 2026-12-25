@@ -2,7 +2,7 @@ import type { TipoCuenta } from "../types/dominio";
 
 export const tarjetaBase = "rounded-2xl border p-4 shadow-sm";
 
-export const tarjeta = `${tarjetaBase} border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900`;
+export const tarjeta = `${tarjetaBase} border-edge bg-surface`;
 
 /** Estilos de las raíces sembradas, según el tipo contable de cada una. */
 export const colorRaiz: Record<
@@ -47,27 +47,26 @@ export const colorRaiz: Record<
 };
 
 export const input =
-  "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500";
+  "w-full rounded-lg border border-edge bg-surface px-3 py-2 text-sm text-content outline-none transition placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60";
 
 export const etiquetaCampo =
-  "flex flex-col gap-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-400";
+  "flex flex-col gap-1.5 text-xs font-medium text-muted";
 
 export const boton = {
   primario:
-    "inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:cursor-not-allowed disabled:opacity-50",
+    "inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-3 py-2 text-sm font-medium text-on-brand transition hover:bg-brand-hover focus:outline-none focus:ring-2 focus:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-50",
   secundario:
-    "inline-flex items-center justify-center gap-2 rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-400/30 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800",
+    "inline-flex items-center justify-center gap-2 rounded-lg border border-edge px-3 py-2 text-sm font-medium text-content transition hover:bg-hover focus:outline-none focus:ring-2 focus:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-50",
   peligro:
-    "inline-flex items-center justify-center gap-2 rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-400/30 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/40",
+    "inline-flex items-center justify-center gap-2 rounded-lg border border-expense/40 px-3 py-2 text-sm font-medium text-expense transition hover:bg-expense/10 focus:outline-none focus:ring-2 focus:ring-expense/30 disabled:cursor-not-allowed disabled:opacity-50",
   icono:
-    "inline-flex h-11 w-11 items-center justify-center rounded-lg border border-zinc-300 text-zinc-600 transition hover:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-400/30 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800",
+    "inline-flex h-11 w-11 items-center justify-center rounded-lg border border-edge text-muted transition hover:bg-hover hover:text-content focus:outline-none focus:ring-2 focus:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-50",
 };
 
 export const etiqueta =
   "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide";
 
-export const etiquetaNeutra =
-  "border-zinc-200 text-zinc-500 dark:border-zinc-700 dark:text-zinc-400";
+export const etiquetaNeutra = "border-edge text-muted";
 
 export const colorTipo: Record<TipoCuenta, string> = {
   activo:
@@ -83,4 +82,4 @@ export const colorTipo: Record<TipoCuenta, string> = {
 };
 
 export const tituloSeccion =
-  "text-sm font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400";
+  "text-sm font-semibold uppercase tracking-wide text-muted";

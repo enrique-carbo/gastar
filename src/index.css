@@ -2,20 +2,72 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
-  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
-}
-
+/* Tokens de marca: ver docs/marca/manual_de_marca_gastar.md */
 :root {
   color-scheme: light;
+  --bg-canvas: #F7FAF7;
+  --bg-surface: #FFFFFF;
+  --bg-hover: #EEF5EF;
+  --border-subtle: #DCE6DD;
+  --text-primary: #111E13;
+  --text-secondary: #4E6351;
+  --brand-forest: #162A18;
+  --brand-mint: #DDF0DF;
+  --brand-leaf: #235B2B;
+  --brand-ink: #050806;
+  --brand-primary: #235B2B;
+  --brand-primary-hover: #162A18;
+  --brand-on-primary: #FFFFFF;
+  --income: #235B2B;
+  --expense: #9E3B33;
+  --transfer: #3B5B6D;
+  --warning: #9A6715;
 }
 
 .dark {
   color-scheme: dark;
+  --bg-canvas: #0D150E;
+  --bg-surface: #152217;
+  --bg-hover: #1D3022;
+  --border-subtle: #243827;
+  --text-primary: #EAF4EB;
+  --text-secondary: #94AB97;
+  --brand-primary: #6BCB77;
+  --brand-primary-hover: #86D992;
+  --brand-on-primary: #0D150E;
+  --income: #6BCB77;
+  --expense: #E57368;
+  --transfer: #7FA8BE;
+  --warning: #E6B450;
+}
+
+@theme {
+  --font-sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
+    monospace;
+}
+
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-hover: var(--bg-hover);
+  --color-edge: var(--border-subtle);
+  --color-content: var(--text-primary);
+  --color-muted: var(--text-secondary);
+  --color-brand: var(--brand-primary);
+  --color-brand-hover: var(--brand-primary-hover);
+  --color-on-brand: var(--brand-on-primary);
+  --color-forest: var(--brand-forest);
+  --color-mint: var(--brand-mint);
+  --color-ink: var(--brand-ink);
+  --color-income: var(--income);
+  --color-expense: var(--expense);
+  --color-transfer: var(--transfer);
+  --color-warning: var(--warning);
 }
 
 body {
-  @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+  @apply bg-canvas font-sans text-content antialiased;
 }
 
 * {
