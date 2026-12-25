@@ -1,6 +1,6 @@
 [package]
 name = "gastar"
-version = "0.6.1"
+version = "0.6.2"
 description = "Gestor de gastos personales offline-first"
 license = "GPL-3.0-only"
 edition = "2024"

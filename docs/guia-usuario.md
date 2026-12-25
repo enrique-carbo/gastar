@@ -260,6 +260,13 @@ dispositivos antes de mover datos del nuevo al viejo.
 
 ## 7. Actualización
 
+### Desde 0.6.1
+
+Se instala encima en escritorio y Android con la misma firma, contraseña y
+datos: no hay cambios de esquema ni del formato de backup. Los cambios son de
+navegación mobile y de las notas; la barra inferior ahora muestra cuatro
+secciones y el resto (incluido **Acerca de**) está en el menú hamburguesa.
+
 ### Desde 0.6.0
 
 Se instala encima en escritorio y Android con la misma firma, contraseña y
