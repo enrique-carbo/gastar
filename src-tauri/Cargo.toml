@@ -35,7 +35,7 @@ tokio = { version = "1", features = ["sync"] }
 # Quien lo habilita es este feature de `libsqlite3-sys`; `build.rs` solo
 # invoca a `tauri-build`.
 libsqlite3-sys = { version = "0.30", features = ["bundled-sqlcipher-vendored-openssl"] }
-argon2 = "0.5"
+argon2 = "0.6"
 aes-gcm = "0.10"
 base64 = "0.22"
 zeroize = "1"
