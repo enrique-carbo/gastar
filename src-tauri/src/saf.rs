@@ -1,15 +1,16 @@
-//! Plugin mínimo para copiar archivos entre la cache privada y URIs
-//! `content://` (SAF) en Android sin perder el cierre del `ParcelFileDescriptor`.
+//! Puente Rust del plugin Android SAF (`content://`).
+//!
+//! La lógica Kotlin/Gradle vive en `plugins/saf/android` como librería Android;
+//! este módulo la registra en Tauri sin necesitar un crate Cargo con path
+//! dependency (Dependabot falla al resolver path dependencies con `links`).
 
-#[cfg(target_os = "android")]
-use serde::{Deserialize, Serialize};
 use tauri::{
     plugin::{Builder, TauriPlugin},
     Runtime,
 };
 
 #[cfg(target_os = "android")]
-use serde::de::DeserializeOwned;
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 #[cfg(target_os = "android")]
 use tauri::{
     plugin::PluginHandle, AppHandle, Manager,

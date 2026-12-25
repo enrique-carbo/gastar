@@ -331,9 +331,14 @@ export function formatCurrency(
   `rename`).
 - **Android `content://` (SAF):** no se usa `tauri-plugin-fs` porque hace
   `detachFd()` y los proveedores como Google Drive registran 0 bytes (issue
-  upstream #3356). El plugin local `gastar-saf` (`src-tauri/plugins/saf`)
-  expone copias nativas con `ContentResolver.openOutputStream(uri, "wt")` /
-  `openInputStream(uri)` manteniendo el stream vivo hasta el `close`.
+  upstream #3356). El puente SAF vive en `src-tauri/src/saf.rs` (registro y
+  llamadas Rust) y en la librería Android `src-tauri/plugins/saf/android`
+  (Kotlin/Gradle), con copias nativas usando
+  `ContentResolver.openOutputStream(uri, "wt")` / `openInputStream(uri)`
+  manteniendo el stream vivo hasta el `close`. `src-tauri/build.rs` expone la
+  ruta de la librería Android con `DEP_GASTAR_SAF_ANDROID_LIBRARY_PATH` para
+  que Tauri la incluya en Gradle **sin** declarar un crate Cargo con path
+  dependency (Dependabot falla al resolver path deps con `links`).
   `backup.rs` escribe/lee un temporal en `app_cache_dir()`, verifica la
   cantidad de bytes al exportar y borra el temporal siempre. El plugin no
   expone comandos a la webview: solo lo llama Rust. El aviso de Android en

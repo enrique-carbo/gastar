@@ -55,13 +55,13 @@ Modelo "GnuCash lite sin partida doble real":
   muestra un resumen (fecha, versión y conteos) y pide confirmación. Sigue
   aceptando los backups viejos con `data.json` en texto plano.
 - La lectura/escritura usa `tauri-plugin-fs` (`FsExt`) para rutas normales y, en
-  Android, un plugin local `gastar-saf` (`src-tauri/plugins/saf`) que copia
-  `content://` con `ContentResolver.openOutputStream/openInputStream` y mantiene
-  el stream abierto hasta el cierre (evita el `detachFd()` de
-  `tauri-plugin-fs`, issue #3356) usando un temporal privado en cache. La app ya
-  se probó instalada en Android (v0.5.0 sobre v0.4.1); **el fix SAF de Drive
-  está pendiente de verificar en dispositivo**, por eso el aviso de Android en
-  Backup sigue visible.
+  Android, un puente SAF propio (`src-tauri/src/saf.rs` + librería Android en
+  `src-tauri/plugins/saf/android`) que copia `content://` con
+  `ContentResolver.openOutputStream/openInputStream` y mantiene el stream abierto
+  hasta el cierre (evita el `detachFd()` de `tauri-plugin-fs`, issue #3356)
+  usando un temporal privado en cache. La app ya se probó instalada en Android
+  (v0.5.0 sobre v0.4.1); **el fix SAF de Drive está pendiente de verificar en
+  dispositivo**, por eso el aviso de Android en Backup sigue visible.
 
 **Fase 3 (UI/UX):**
 - Tailwind CSS v4 (`@tailwindcss/vite`) y Lucide para iconos.

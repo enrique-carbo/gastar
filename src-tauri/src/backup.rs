@@ -876,7 +876,7 @@ fn escribir_archivo<R: tauri::Runtime>(
             let temporal = temporal_en_cache(app, "gastar-export")?;
             let resultado = (|| -> Result<(), Error> {
                 std::fs::write(&temporal, bytes)?;
-                let copiados = gastar_saf::copiar_archivo_a_uri(
+                let copiados = crate::saf::copiar_archivo_a_uri(
                     app,
                     &temporal.to_string_lossy(),
                     ruta,
@@ -911,7 +911,7 @@ fn leer_archivo<R: tauri::Runtime>(app: &AppHandle<R>, ruta: &str) -> Result<Vec
         if path.as_path().is_none() {
             let temporal = temporal_en_cache(app, "gastar-import")?;
             let resultado = (|| -> Result<Vec<u8>, Error> {
-                gastar_saf::copiar_uri_a_archivo(
+                crate::saf::copiar_uri_a_archivo(
                     app,
                     ruta,
                     &temporal.to_string_lossy(),

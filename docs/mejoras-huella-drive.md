@@ -8,7 +8,7 @@ implementar. Aplica a GASTAR v0.6.1.
 
 | Mejora | Estado actual | Propuesta recomendada | Complejidad |
 |---|---|---|---|
-| Exportar backup directo a Google Drive (Android) | Plugin local `gastar-saf` implementado; pendiente de probar en dispositivo | Reemplazar el camino `content://` de `tauri-plugin-fs` por streams nativos (hecho en `src-tauri/plugins/saf`) | Media (~200–250 líneas) |
+| Exportar backup directo a Google Drive (Android) | Puente SAF nativo implementado (`src/saf.rs` + `plugins/saf/android`); pendiente de probar en dispositivo | Reemplazar el camino `content://` de `tauri-plugin-fs` por streams nativos (hecho) | Media (~200–250 líneas) |
 | Desbloquear la bóveda con huella (Android) | Solo contraseña maestra | Clave de SQLCipher envuelta por Android Keystore y liberada tras `BiometricPrompt` | Media-alta (~300–400 líneas) y sensible a seguridad |
 | Actualizaciones (auto-updater) | Verificador manual opt-in en **Acerca de** (fase 1, sin instalación automática) | Después, `tauri-plugin-updater` firmado en escritorio | Media en escritorio; alta para actualizar APK en Android |
 
