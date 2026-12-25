@@ -31,6 +31,7 @@ import {
   colorTipo,
   etiqueta,
   etiquetaCampo,
+  etiquetaCampoFecha,
   input,
   tarjeta,
   tituloSeccion,
@@ -485,7 +486,7 @@ export function AsientosPanel({
             <option value="monto-asc">Monto (menor)</option>
           </select>
         </label>
-        <label className={etiquetaCampo}>
+        <label className={etiquetaCampoFecha}>
           Desde
           <input
             type="date"
@@ -494,7 +495,7 @@ export function AsientosPanel({
             onChange={(e) => setDesde(e.currentTarget.value)}
           />
         </label>
-        <label className={etiquetaCampo}>
+        <label className={etiquetaCampoFecha}>
           Hasta
           <input
             type="date"

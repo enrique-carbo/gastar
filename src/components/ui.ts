@@ -49,8 +49,12 @@ export const colorRaiz: Record<
 export const input =
   "w-full rounded-lg border border-edge bg-surface px-3 py-2 text-sm text-content outline-none transition placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60";
 
-export const etiquetaCampo =
-  "flex flex-col gap-1.5 text-xs font-medium text-muted";
+const etiquetaCampoBase = "flex flex-col gap-1.5 text-xs font-medium";
+
+export const etiquetaCampo = `${etiquetaCampoBase} text-muted`;
+
+/** Para campos de fecha puntuales: texto oscuro/claro, sin tinte verde. */
+export const etiquetaCampoFecha = `${etiquetaCampoBase} text-content`;
 
 export const boton = {
   primario:
