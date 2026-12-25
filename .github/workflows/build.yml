@@ -231,6 +231,16 @@ jobs:
       - name: Construir APK release
         run: pnpm tauri android build --apk --target aarch64
 
+      - name: Renombrar APK con versión y ABI
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "JSON.parse(require('fs').readFileSync('package.json', 'utf8')).version")"
+          APK="$(find src-tauri/gen/android/app/build/outputs/apk -type f -name 'app-universal-release.apk' -print -quit)"
+          test -n "$APK" || { echo "no se encontró app-universal-release.apk"; exit 1; }
+          DESTINO="$(dirname "$APK")/gastar-${VERSION}-arm64.apk"
+          mv "$APK" "$DESTINO"
+          echo "APK renombrado: $DESTINO"
+
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: gastar-android
