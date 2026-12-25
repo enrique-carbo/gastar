@@ -5,7 +5,6 @@ import {
   Download,
   Lock,
   ShieldCheck,
-  Smartphone,
   Upload,
 } from "lucide-react";
 import {
@@ -18,7 +17,6 @@ import {
   type ResumenBackup,
 } from "../services/backup";
 import { diasDesde, necesitaRecordatorio } from "../utils/backup";
-import { esAndroid } from "../utils/plataforma";
 import { ConfirmarDialog } from "./ConfirmarDialog";
 import { DialogoClave } from "./DialogoClave";
 import { boton, tarjeta } from "./ui";
@@ -118,7 +116,6 @@ export function BackupPanel({ recargar, tieneDatos }: Props) {
 
   const dias = diasDesde(ultimoBackup);
   const avisar = tieneDatos && necesitaRecordatorio(dias);
-  const enAndroid = esAndroid();
 
   return (
     <section className="space-y-6">
@@ -161,15 +158,6 @@ export function BackupPanel({ recargar, tieneDatos }: Props) {
           Importar reemplaza todos los datos actuales. No se puede deshacer.
           Exportá primero si tenés cambios sin respaldar.
         </p>
-
-        {enAndroid && (
-          <p className="flex items-start gap-2 rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-800 dark:bg-sky-950/40 dark:text-sky-300">
-            <Smartphone className="mt-0.5 h-4 w-4 shrink-0" />
-            En Android, guardá el backup en una carpeta local y subilo a Google
-            Drive (u otro servicio) manualmente. Elegir Drive directo en el
-            diálogo puede crear un ZIP de 0 bytes.
-          </p>
-        )}
       </div>
 
       <div className={`${tarjeta} space-y-2`}>

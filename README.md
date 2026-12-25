@@ -60,8 +60,8 @@ Modelo "GnuCash lite sin partida doble real":
   `ContentResolver.openOutputStream/openInputStream` y mantiene el stream abierto
   hasta el cierre (evita el `detachFd()` de `tauri-plugin-fs`, issue #3356)
   usando un temporal privado en cache. La app ya se probó instalada en Android
-  (v0.5.0 sobre v0.4.1); **el fix SAF de Drive está pendiente de verificar en
-  dispositivo**, por eso el aviso de Android en Backup sigue visible.
+  (v0.5.0 sobre v0.4.1); el fix SAF de Drive se verificó en dispositivo con
+  v0.6.3 (exportar e importar directo a Google Drive funciona).
 
 **Fase 3 (UI/UX):**
 - Tailwind CSS v4 (`@tailwindcss/vite`) y Lucide para iconos.

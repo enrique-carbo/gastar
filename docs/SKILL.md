@@ -341,8 +341,8 @@ export function formatCurrency(
   dependency (Dependabot falla al resolver path deps con `links`).
   `backup.rs` escribe/lee un temporal en `app_cache_dir()`, verifica la
   cantidad de bytes al exportar y borra el temporal siempre. El plugin no
-  expone comandos a la webview: solo lo llama Rust. El aviso de Android en
-  `BackupPanel` se quita recién cuando el fix se verifique en dispositivo.
+  expone comandos a la webview: solo lo llama Rust. El fix SAF se verificó en
+  dispositivo con v0.6.3 (exportar e importar directo a Google Drive).
 - Tests: `cargo test` (`pnpm test:rust`) cubre el cifrado real de SQLCipher,
   el cambio de contraseña (re-exportación, verificación y alternancia de base),
   la recuperación de `boveda.json` ante un crash, el round-trip del backup,

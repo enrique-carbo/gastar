@@ -168,8 +168,7 @@ sentidos. Cada asiento de la lista tiene **Editar** y **Eliminar**.
 El botón **Exportar CSV** guarda la lista tal como la ves (respeta filtros y
 orden) con columnas `fecha`, `libro`, `moneda`, `monto`, `cuenta_origen`,
 `cuenta_destino` y `descripcion`. El monto va como número decimal con punto y
-sin símbolo para usarlo en una planilla. En Android, por la limitación conocida
-de SAF, conviene guardarlo en una carpeta local.
+sin símbolo para usarlo en una planilla.
 
 ## 4. Recetas para movimientos comunes
 
@@ -228,11 +227,6 @@ con AES-256-GCM. El nombre sugerido incluye la fecha local
 (`gastar-backup-AAAA-MM-DD.zip`).
 
 Guardá ese ZIP **fuera del dispositivo** y guardá su contraseña en otro lugar.
-
-> **Android:** guardá el backup en una **carpeta local** y subilo a Google Drive
-> (u otro servicio) manualmente. Elegir Google Drive directo en el diálogo de
-> guardado puede crear un ZIP de 0 bytes por una limitación conocida de Android.
-> La app muestra este aviso en la pestaña Backup.
 
 La pestaña muestra la fecha del **último backup** y avisa si nunca exportaste
 o si pasaron **30 días**. El recordatorio se guarda solo en este dispositivo:
@@ -356,6 +350,4 @@ desinstalar.
 - Sin conversión automática de moneda dentro de un libro.
 - Sin presupuestos ni reportes contables formales.
 - Sin sync ni recuperación de contraseña.
-- En Android, exportar directo a Google Drive puede generar un ZIP de 0 bytes:
-  guardá primero en una carpeta local y subí el archivo manualmente.
 - Instaladores de Windows y Linux sin firma digital.

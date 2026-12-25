@@ -8,7 +8,7 @@ implementar. Aplica a GASTAR v0.6.1.
 
 | Mejora | Estado actual | Propuesta recomendada | Complejidad |
 |---|---|---|---|
-| Exportar backup directo a Google Drive (Android) | Puente SAF nativo implementado (`src/saf.rs` + `plugins/saf/android`); pendiente de probar en dispositivo | Reemplazar el camino `content://` de `tauri-plugin-fs` por streams nativos (hecho) | Media (~200–250 líneas) |
+| Exportar backup directo a Google Drive (Android) | Resuelto: puente SAF nativo (`src/saf.rs` + `plugins/saf/android`), verificado en dispositivo con v0.6.3 | Reemplazar el camino `content://` de `tauri-plugin-fs` por streams nativos (hecho) | Media (~200–250 líneas) |
 | Desbloquear la bóveda con huella (Android) | Solo contraseña maestra | Clave de SQLCipher envuelta por Android Keystore y liberada tras `BiometricPrompt` | Media-alta (~300–400 líneas) y sensible a seguridad |
 | Actualizaciones (auto-updater) | Verificador manual opt-in en **Acerca de** (fase 1, sin instalación automática) | Después, `tauri-plugin-updater` firmado en escritorio | Media en escritorio; alta para actualizar APK en Android |
 
@@ -35,11 +35,10 @@ de cierre antes de que Rust escriba y registra el documento con 0 bytes.
   Downloads a veces solo se ve 0 bytes en el selector).
 - La lectura desde `content://` (previsualizar/importar un backup guardado en
   Drive) usa el mismo mecanismo y conviene arreglarla en el mismo cambio.
-- **Estado actual:** el fix se implementó con un plugin Android local
-  (`gastar-saf`): exportar/importar usa un temporal en cache + streams nativos.
-  Falta probarlo en dispositivo para quitar el aviso de Android en Backup. El
-  workaround manual (carpeta local + subir el ZIP) sigue siendo el fallback
-  documentado mientras tanto.
+- **Estado actual:** resuelto con un puente Android local (`src-tauri/src/saf.rs`
+  + `src-tauri/plugins/saf/android`): exportar/importar usa un temporal en cache
+  + streams nativos (`openOutputStream`/`openInputStream`). Verificado en
+  dispositivo con v0.6.3; se retiró el aviso preventivo de `BackupPanel`.
 
 ### 2.2 Opciones
 
@@ -320,17 +319,14 @@ Android firmado y `SHA256SUMS.txt`.
 
 ## 5. Prioridad sugerida
 
-1. **Primero, la exportación a Drive** si se quiere valor inmediato con menor
-   sensibilidad: no cambia el modelo de cifrado y el workaround actual ya
-   funciona. Además deja armada la infraestructura de plugin Android local.
-2. **Después, la huella**, con ADR y confirmación explícita de la relajación
+1. ~~Exportación a Drive~~: resuelta y verificada en v0.6.3.
+2. **Ahora, la huella**, con ADR y confirmación explícita de la relajación
    del principio 11.
-3. **Auto-updater:** implementar primero el verificador manual (fase 1); el
-   updater firmado de escritorio queda para cuando haya usuarios y se pueda
-   gestionar la clave con cuidado.
-4. Mientras tanto, revisar el issue upstream #3356 al actualizar
-   `tauri-plugin-fs`: si se corrige aguas arriba, la mejora 2.1 se puede
-   resolver actualizando la dependencia.
+3. **Auto-updater:** fase 1 (verificador manual) implementada; el updater
+   firmado de escritorio queda para cuando haya usuarios y se pueda gestionar
+   la clave con cuidado.
+4. Revisar el issue upstream #3356 al actualizar `tauri-plugin-fs`: si se
+   corrige aguas arriba, evaluar retirar el puente SAF propio.
 
 ## 6. Decisiones abiertas
 
@@ -338,10 +334,6 @@ Android firmado y `SHA256SUMS.txt`.
   huella? (sí/no y redacción del nuevo principio 11)
 - ¿Solo Android o también escritorio más adelante?
 - ¿Se ofrece también rostro u otra biometría fuerte, o solo huella?
-- Si se implementa el fix de Drive: ¿plugin local propio o esperar/parchear
-  `tauri-plugin-fs`?
-- ¿Se mantiene el aviso de Android como recordatorio hasta probar el fix en al
-  menos un dispositivo real?
 - Auto-updater: ¿alcanza con el verificador manual que abre la release, o se
   quiere instalación automática firmada en escritorio?
 - ¿Chequeo de actualizaciones opt-in explícito o automático al iniciar?
