@@ -33,9 +33,11 @@ El botón de tema claro/oscuro está al lado de **Bloquear**.
 Un libro es un grupo independiente: tiene su **nombre**, su **moneda** y su
 **árbol de cuentas**. Ejemplos: `Casa`, `Negocio`, `Viaje 2026`.
 
-Cada libro usa una sola moneda; no hay conversión dentro de un libro. Podés
-tener varios libros con monedas distintas, y el Resumen los muestra por
-separado para nunca mezclarlas.
+**Un libro = una moneda.** Cada libro usa una sola moneda; no hay conversión ni
+cuentas en otra moneda dentro de un libro. Podés tener varios libros con
+monedas distintas (por ejemplo `Casa` en ARS y `Ahorro` en USD), y el Resumen
+los muestra por separado para nunca mezclarlas: para operar en otra moneda creá
+otro libro.
 
 La moneda se elige al crear el libro y **no se puede cambiar** si el libro ya
 tiene asientos.
@@ -347,7 +349,8 @@ desinstalar.
 ## 9. Límites conocidos
 
 - Sin partida doble real: N líneas, debe/haber y diario contable quedan fuera.
-- Sin conversión automática de moneda dentro de un libro.
+- Sin conversión ni mezcla de monedas dentro de un libro: cada libro tiene una
+  sola moneda; para otra moneda creá otro libro.
 - Sin presupuestos ni reportes contables formales.
 - Sin sync ni recuperación de contraseña.
 - Instaladores de Windows y Linux sin firma digital.

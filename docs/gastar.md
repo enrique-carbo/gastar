@@ -19,14 +19,14 @@ con N líneas y debe/haber.
 2. **Minimalismo.** Cero dependencias innecesarias. Cero campos que no se usen.
    Cero pantallas que no aporten.
 3. **Escalabilidad sin sobre-ingeniería.** El modelo debe crecer (sync,
-   multi-moneda, presupuestos) sin requerir reescrituras, pero sin implementar
-   hoy lo que no se usa.
+   reportes, otras vistas) sin requerir reescrituras, pero sin implementar
+   hoy lo que no se usa. Cada moneda es un libro separado.
 4. **Mobile-first real.** La UI se diseña para una mano en un teléfono; el
    escritorio es una adaptación, no al revés.
 5. **Datos del usuario, del usuario.** Exportación y backup siempre disponibles.
    Sin lock-in, sin nube obligatoria.
 6. **Complejidad por capas.** Cuando una feature es intrínsecamente compleja
-   (multi-moneda, sync), se implementa en fases: primero lo simple y correcto,
+   (por ejemplo sync), se implementa en fases: primero lo simple y correcto,
    luego lo completo. Nunca todo de golpe.
 7. **Datos cifrados en reposo.** La base y los backups se cifran. No se dejan
    archivos con datos financieros legibles en disco ni en la nube.
@@ -80,7 +80,10 @@ con N líneas y debe/haber.
 - No existen categorías separadas de las cuentas, ni N líneas, ni debe/haber.
 - Borrado de cuentas y libros es **soft** (`archived = 1`) por defecto. El
   borrado duro es explícito y falla si la cuenta tiene movimientos.
-- La moneda de un asiento es la del libro. En Fase 1 no hay conversión.
+- **Un libro = una moneda.** La moneda de toda cuenta y todo asiento es la del
+  libro; no hay conversión ni asientos en otra moneda dentro del mismo libro.
+  Para operar en otra moneda se crea otro libro. La moneda del libro no se
+  puede cambiar si ya tiene asientos.
 
 ### 4.3 Tipos de movimiento
 
@@ -122,9 +125,10 @@ movimientos de pasivo y los saldos iniciales **no** afectan el flujo.
 > (`1500` = `$15,00` si la moneda tiene 2 decimales). Nunca `REAL`.
 > La escala se lee de `monedas.decimales`.
 
-> **Multi-moneda:** en Fase 1 el asiento no tiene columna `moneda`; la hereda del
-> libro. En Fase 6 se añadirán opcionalmente `moneda`, `tipo_cambio` y
-> `monto_moneda_libro`, también en unidades mínimas.
+> **Un libro = una moneda (ADR #18):** el asiento no tiene columna `moneda`,
+> `tipo_cambio` ni `monto_moneda_libro`; toda la escala sale de
+> `libros.moneda` → `monedas.decimales`. Para otra moneda, otro libro. Nunca se
+> suman libros de monedas distintas en una misma cifra.
 
 > **Cifrado:** no hay tabla de usuarios ni de sesiones. La base es un archivo
 > SQLCipher y `boveda.json` solo contiene la sal y los parámetros de Argon2id.
@@ -143,9 +147,9 @@ movimientos de pasivo y los saldos iniciales **no** afectan el flujo.
 | 3 | **Asiento de dos patas (origen → destino)** | Resuelve sueldo, gasto, transferencia y saldo inicial con una sola fila. Sin N líneas ni debe/haber. |
 | 4 | **Monto positivo en unidades mínimas** | La dirección la dan las cuentas; no hay signo que el usuario pueda equivocar. |
 | 5 | **El tipo vive en la cuenta, no en el asiento** | Se deriva de las puntas; no hay redundancia ni tipo ambiguo en movimientos mixtos (ej. tarjeta). |
-| 6 | Moneda en el **libro**, no en la cuenta (Fase 1) | Reportes por libro sin conversión. El árbol entero comparte moneda. |
+| 6 | Moneda en el **libro**, no en la cuenta | Reportes por libro sin conversión. El árbol entero comparte moneda. |
 | 7 | Tabla `monedas` en lugar de CHECK hardcodeado | Añadir moneda = INSERT, no migración. Encaja con i18n. |
-| 8 | Conversión **congelada al momento del asiento** (Fase 6) | Evita que el saldo histórico cambie al actualizar tipos de cambio. |
+| 8 | Conversión congelada al momento del asiento (descartada) | **Descartada** al fijar un libro = una moneda: no hay tipo de cambio por asiento. Un reporte consolidado opcional, si existiera, usaría una cotización del propio reporte. |
 | 9 | Timestamps ISO 8601 con **milisegundos** | `datetime('now')` da segundos: last-write-wins empataría ediciones. |
 | 10 | `updated_at` en tablas mutables (libros, cuentas, asientos) | Requisito para sync future. |
 | 11 | Backup como archivo único (ZIP) | Portable. En Android se usa save dialog. |
@@ -155,6 +159,7 @@ movimientos de pasivo y los saldos iniciales **no** afectan el flujo.
 | 15 | **Base cifrada con SQLCipher y contraseña maestra** | Offline-first no debe significar datos legibles: cualquiera con el archivo podría leer las finanzas. Argon2id + `PRAGMA key`; sin usuarios ni recuperación. |
 | 16 | **Backups cifrados con AES-256-GCM** | Un backup en texto plano anula el cifrado de la base. Cada backup lleva su propia sal y nonce; la contraseña se elige al exportar. |
 | 17 | **Cambio de clave por re-exportación, no `PRAGMA rekey` in-place** | Una interrupción durante el rekey in-place puede dejar la base inutilizable. Se exporta a una base nueva, se verifica con `integrity_check` y conteos, y recién entonces `boveda.json` apunta a la nueva. La vieja se borra al final. |
+| 18 | **Un libro = una moneda** | Todas las cuentas y asientos de un libro comparten la moneda base; no hay conversión, `tipo_cambio` ni moneda por asiento. Para otra moneda se crea otro libro. Evita tasas históricas ambiguas y reportes que mezclen escalas. |
 
 ## 6. Roadmap
 
@@ -179,14 +184,18 @@ movimientos de pasivo y los saldos iniciales **no** afectan el flujo.
   allowlist de SQL, topes en el import, orden de creación de la bóveda,
   rollback del rekey y flavor dev de escritorio.
 - **Fase 5 — i18n:** `react-i18next`. Traducción de tipos y monedas.
-- **Fase 6 — Multi-moneda avanzada:** Asientos en moneda distinta a la del libro,
-  con `tipo_cambio` y `monto_moneda_libro`. Reportes consolidados opcionales.
+- **Fase 6 — Multi-moneda avanzada (descartada):** un libro = una moneda. No se
+  añaden `moneda`, `tipo_cambio` ni `monto_moneda_libro` a los asientos. Para
+  operar en otra moneda se crea otro libro; si alguna vez se necesita una vista
+  consolidada, será un reporte opcional con cotización manual, sin cambiar el
+  modelo de asientos.
 - **Fase 7 — Sync:** Evaluar PowerSync o solución manual con `updated_at`.
 
 ## 7. Fuera de alcance (por ahora)
 
 - **Partida doble real**: N líneas por asiento, debe/haber, diario contable.
-- Conversión automática de moneda dentro de un libro.
+- **Mezclar monedas dentro de un libro**: conversión automática, cuentas en otra
+  moneda o `tipo_cambio` por asiento. Cada moneda es un libro separado.
 - Presupuestos automáticos.
 - Reportes contables formales (balance general, estado de resultados).
 - Inversiones, acciones y commodities (GnuCash sí lo hace; GASTAR no).

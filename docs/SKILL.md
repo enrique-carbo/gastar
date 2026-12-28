@@ -30,10 +30,13 @@ La fuente de verdad del modelo es `docs/gastar.md` (decisiones) y
    migración aplicada: un cambio de esquema = archivo nuevo (`002_...`,
    `003_...`) + registro en `src-tauri/src/lib.rs` + actualizar
    `docs/schema.sql`. `pnpm test:migraciones` verifica que ambos coincidan.
-7. **Complejidad por capas.** Si una feature es intrínsecamente compleja
-   (multi-moneda, sync), se implementa en fases. Hoy solo Fase 1.
+7. **Complejidad por capas.** Si una feature es intrínsecamente compleja (por
+   ejemplo sync), se implementa en fases. Hoy solo Fase 1.
 8. **Una fuente de verdad por decisión.** Monedas viven en la tabla `monedas`.
    Los tipos de cuenta viven en el CHECK de SQLite y en un union type de TS.
+   **Un libro = una moneda:** la moneda vive en `libros` y aplica a todas sus
+   cuentas y asientos; no hay `moneda`/`tipo_cambio` por asiento. Para otra
+   moneda se crea otro libro.
 9. **Dinero entero, tiempo con milisegundos.** Montos en unidades mínimas
    (ADR #4); timestamps ISO 8601 con `strftime` (ADR #9). Sin excepciones.
 10. **GnuCash lite, no GnuCash.** Un árbol de cuentas y movimientos de dos
@@ -444,7 +447,8 @@ Si cambia una regla de negocio pura, se testea en `src/utils/`.
 - ❌ **Usar `datetime('now')`**.
 - ❌ **Hardcodear la lista de monedas.**
 - ❌ **Crear una tabla de categorías separada de las cuentas.**
-- ❌ **Añadir `tipo`, `categoria_id`, `cuenta_id` o `moneda` a `asientos`.**
+- ❌ **Añadir `tipo`, `categoria_id`, `cuenta_id`, `moneda` o `tipo_cambio` a `asientos`.**
+- ❌ **Mezclar monedas dentro de un mismo libro** (conversión, cuentas en otra moneda o sumar libros de monedas distintas).
 - ❌ **Registrar un asiento con la misma cuenta en origen y destino.**
 - ❌ **Mover fondos como gasto + ingreso**: una transferencia es activo → activo.
 - ❌ **Guardar una compra con tarjeta como gasto sin pasivo**: es pasivo → gasto.

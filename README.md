@@ -29,7 +29,8 @@ Modelo "GnuCash lite sin partida doble real":
   Ingresos, Gastos y Patrimonio/Apertura.
 - CRUD de libros, cuentas y asientos sobre SQLCipher vía comandos Rust
   (`sqlx`).
-- Moneda base por libro, sin conversión.
+- **Un libro = una moneda**: sin conversión dentro del libro; para otra moneda
+  se crea otro libro.
 - Montos `INTEGER` en unidades mínimas (ADR #4); timestamps con milisegundos.
 - Vistas de saldo por cuenta y flujo por libro.
 
