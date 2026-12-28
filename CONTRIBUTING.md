@@ -7,8 +7,9 @@ agregar features.
 ## Antes de tocar código
 
 1. Leé `AGENTS.md` y `docs/SKILL.md` (convenciones y patrones obligatorios).
-   El modelo de dominio está en `docs/gastar.md` y el esquema en
-   `docs/schema.sql`.
+   El modelo de dominio está en `docs/gastar.md`, el esquema en
+   `docs/schema.sql` y el detalle de entorno/builds/tests en
+   `docs/desarrollo.md`.
 2. Para cambios grandes, abrí un issue antes de implementar y explicá contexto,
    alternativas, decisión y alcance.
 3. **Seguridad:** si encontrás una vulnerabilidad, seguí `SECURITY.md`. No abras
