@@ -7,6 +7,7 @@ El diseño y las decisiones viven en `docs/`:
 - `docs/schema.sql` — fuente de verdad del esquema SQLite.
 - `docs/SKILL.md` — convenciones de código.
 - `docs/guia-usuario.md` — guía didáctica para usar la app.
+- `docs/checklist-regresion.md` — checklist manual antes de publicar.
 - `docs/mejoras-huella-drive.md` — propuestas de desbloqueo con huella,
   exportación a Drive y auto-updater.
 - `docs/marca/` — manual de identidad de marca y SVG canónicos

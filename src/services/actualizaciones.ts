@@ -17,22 +17,34 @@ export interface ResultadoActualizacion {
   disponible: boolean;
 }
 
+interface OpcionesConsulta {
+  /** Permite inyectar la versión instalada en tests. */
+  obtenerVersion?: () => Promise<string>;
+  /** Permite inyectar `fetch` en tests sin red. */
+  fetchImpl?: typeof fetch;
+}
+
 /**
  * Consulta la última release pública en GitHub. Solo se llama cuando el
  * usuario pide buscar actualizaciones; no se ejecuta al iniciar ni en segundo
  * plano. No descarga ni instala nada.
  */
-export async function consultarActualizacion(): Promise<ResultadoActualizacion> {
+export async function consultarActualizacion(
+  opciones: OpcionesConsulta = {},
+): Promise<ResultadoActualizacion> {
+  const obtenerVersion = opciones.obtenerVersion ?? getVersion;
+  const fetchImpl = opciones.fetchImpl ?? fetch;
+
   let actual: string;
   try {
-    actual = await getVersion();
+    actual = await obtenerVersion();
   } catch {
     throw new Error("No se pudo leer la versión instalada.");
   }
 
   let respuesta: Response;
   try {
-    respuesta = await fetch(API_ULTIMA_RELEASE, { cache: "no-store" });
+    respuesta = await fetchImpl(API_ULTIMA_RELEASE, { cache: "no-store" });
   } catch {
     throw new Error("No se pudo conectar con GitHub. Revisá tu conexión.");
   }

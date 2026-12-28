@@ -427,6 +427,8 @@ Si cambia una regla de negocio pura, se testea en `src/utils/`.
 - [ ] Ninguna suma mezcla libros de moneda distinta.
 - [ ] `pnpm check` pasa.
 - [ ] Probado al menos en un target de escritorio.
+- [ ] Checklist manual de `docs/checklist-regresion.md` cuando haya cambios de
+      UI, backup o Android.
 - [ ] Se explicó el plan antes y el cierre después, con opciones, decisiones y
       trade-offs.
 

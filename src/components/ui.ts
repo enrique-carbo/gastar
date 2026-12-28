@@ -47,7 +47,7 @@ export const colorRaiz: Record<
 };
 
 export const input =
-  "w-full rounded-lg border border-edge bg-surface px-3 py-2 text-sm text-content outline-none transition placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60";
+  "min-h-11 w-full rounded-lg border border-edge bg-surface px-3 py-2 text-sm text-content outline-none transition placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60";
 
 const etiquetaCampoBase = "flex flex-col gap-1.5 text-xs font-medium";
 
@@ -58,11 +58,11 @@ export const etiquetaCampoFecha = `${etiquetaCampoBase} text-content`;
 
 export const boton = {
   primario:
-    "inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-3 py-2 text-sm font-medium text-on-brand transition hover:bg-brand-hover focus:outline-none focus:ring-2 focus:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-50",
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-3 py-2 text-sm font-medium text-on-brand transition hover:bg-brand-hover focus:outline-none focus:ring-2 focus:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-50",
   secundario:
-    "inline-flex items-center justify-center gap-2 rounded-lg border border-edge px-3 py-2 text-sm font-medium text-content transition hover:bg-hover focus:outline-none focus:ring-2 focus:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-50",
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-edge px-3 py-2 text-sm font-medium text-content transition hover:bg-hover focus:outline-none focus:ring-2 focus:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-50",
   peligro:
-    "inline-flex items-center justify-center gap-2 rounded-lg border border-expense/40 px-3 py-2 text-sm font-medium text-expense transition hover:bg-expense/10 focus:outline-none focus:ring-2 focus:ring-expense/30 disabled:cursor-not-allowed disabled:opacity-50",
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-expense/40 px-3 py-2 text-sm font-medium text-expense transition hover:bg-expense/10 focus:outline-none focus:ring-2 focus:ring-expense/30 disabled:cursor-not-allowed disabled:opacity-50",
   icono:
     "inline-flex h-11 w-11 items-center justify-center rounded-lg border border-edge text-muted transition hover:bg-hover hover:text-content focus:outline-none focus:ring-2 focus:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-50",
 };

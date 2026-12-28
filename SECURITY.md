@@ -86,7 +86,9 @@ aplicar, se quitan del `ignore` y de esta lista.
 | RUSTSEC-2023-0071 | `rsa` 0.9.10 | No aplica | No está en el árbol compilado (`cargo tree -i rsa` no lo encuentra): viene de `sqlx-mysql`, que no se compila con las features SQLite-only. Solo queda en el lockfile como superset de features. |
 | RUSTSEC-2024-0429 | `glib` 0.22.11 | No aplica | Actualizado con Tauri 2.13 / gtk-rs 0.19; la versión vulnerable 0.18.5 ya no está en el árbol. |
 
-Además, `cargo audit` reporta avisos de crates **unmaintained** (`chrono`,
-`proc-macro-error`, `zbus_names`, `zvariant`, `zvariant_derive`) que llegan por
-Tauri/GTK y no se usan directamente en el código de la app. No son
-vulnerabilidades explotables acá; se siguen las actualizaciones de Tauri/GTK.
+Además, `cargo audit` reporta avisos de crates **unmaintained**
+(`zbus_names`, `zvariant`, `zvariant_derive`) que llegan por `zbus` /
+`tauri-plugin-opener` y no se usan directamente en el código de la app. No son
+vulnerabilidades explotables acá; se siguen las actualizaciones de Tauri.
+`chrono` y `proc-macro-error` ya no están en el árbol compilado tras Tauri
+2.13.
