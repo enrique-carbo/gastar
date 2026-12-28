@@ -2,7 +2,7 @@
 
 Documento de propuestas, no de decisiones cerradas. Recoge el estado actual,
 las alternativas técnicas, los trade-offs y lo que falta confirmar antes de
-implementar. Aplica a GASTAR v0.6.1.
+implementar. Aplica a GASTAR v0.6.3.
 
 ## 1. Resumen
 
